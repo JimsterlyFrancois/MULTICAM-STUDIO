@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Camera, Clapperboard, Library, Moon, Radio, Settings, Sun } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { isNativeApp } from "@/lib/nativeApp";
+import { isAndroidApp } from "@/lib/nativeApp";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +86,7 @@ export default function AppShell({ children }) {
   const stacksRef = useRef({});
 
   useEffect(() => {
-    setNative(isNativeApp());
+    setNative(isAndroidApp());
   }, []);
 
   const visibleNav = native ? NAV.filter((item) => item.to === "/camera") : NAV;
@@ -218,8 +218,8 @@ export default function AppShell({ children }) {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-card/95 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-        <div className="grid grid-cols-5">
-          {NAV.map((item) => {
+        <div className={cn("grid", native ? "grid-cols-1" : "grid-cols-5")}>
+          {visibleNav.map((item) => {
             const active = isActive(pathname, item);
             const Icon = item.icon;
             return (
