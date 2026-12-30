@@ -243,7 +243,8 @@ export default function DirectorConsole({ sessionId }) {
       const file = new File([result.blob], `production-${Date.now()}.${extension}`, {
         type: result.mimeType,
       });
-      const { file_uri } = await cloudflare.integrations.Core.UploadPrivateFile({ file });
+      let file_uri = null;
+      try { ({ file_uri } = await cloudflare.integrations.Core.UploadPrivateFile({ file })); } catch { /* Keep the local recording even when cloud storage is offline. */ }
       const production = await cloudflare.entities.Production.create({
         title: `${session.title} — ${new Date().toLocaleDateString("fr-FR")}`,
         session_id: session.id,

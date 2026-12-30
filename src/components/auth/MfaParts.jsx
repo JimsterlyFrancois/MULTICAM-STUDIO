@@ -13,7 +13,7 @@ import { safeReturnTo } from "@/lib/authReturnTo";
 
 // Building blocks shared by MfaFlow, MfaMethodSetup and MfaManage.
 
-export function useAppInfo(){return {name:"MULTICAM STUDIO",auth_config:{enable_email_code_login:false,enable_username_password:true,enable_google_login:false,mfa_policy:"disabled"},password_policy:null};}
+export function useAppInfo(){return {name:"MULTICAM STUDIO",auth_config:{enable_email_code_login:false,enable_username_password:true,enable_google_login:false,mfa_policy:"disabled"},password_policy:{min_length:10,max_length:128,require_uppercase:false,require_lowercase:false,require_digit:false,require_symbol:false}};}
 
 // A whole page holding one MFA card. MfaFlow and MfaManage are card content, so a page that
 // shows them returns <MfaScreen> in place of its own layout instead of nesting them in its card.
