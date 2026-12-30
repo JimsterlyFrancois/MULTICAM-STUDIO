@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "multicam-studio",
+  "main": "src/server.js",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{"binding":"DB","database_name":"multicam-studio-db","database_id":"8dbea51c-a121-44f8-8f24-d48e2b7f0320","migrations_dir":"migrations"}],
+  "durable_objects": {"bindings":[{"name":"SESSION_ROOMS","class_name":"SessionRoom"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["SessionRoom"]}]
+}
