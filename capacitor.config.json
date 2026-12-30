@@ -1,0 +1,11 @@
+{
+  "appId": "ht.multicam.studio",
+  "appName": "MULTICAM STUDIO",
+  "webDir": ".output/public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
