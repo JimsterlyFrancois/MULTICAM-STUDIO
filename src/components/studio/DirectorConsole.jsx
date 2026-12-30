@@ -38,7 +38,7 @@ export default function DirectorConsole({ sessionId }) {
   const [signals, setSignals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState(null);
-  const [localEnabled, setLocalEnabled] = useState(true);
+  const [localEnabled, setLocalEnabled] = useState(false);
   const [facing, setFacing] = useState("back");
   const [recordQuality, setRecordQuality] = useState("720p");
   const [soundOn, setSoundOn] = useState(false);
@@ -204,6 +204,10 @@ export default function DirectorConsole({ sessionId }) {
   };
 
   const handleStart = async () => {
+    if (sources.length === 0) {
+      toast.error("Connectez au moins un téléphone caméra avant de démarrer l’enregistrement.");
+      return;
+    }
     try {
       const estimate = await storageEstimate();
       if (estimate?.quota && estimate.quota - estimate.usage < 300 * 1024 * 1024) {

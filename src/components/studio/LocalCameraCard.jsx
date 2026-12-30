@@ -15,7 +15,7 @@ export default function LocalCameraCard({
     <section className="panel p-4">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-sm font-semibold uppercase tracking-[0.14em]">
-          Caméra réalisateur
+          Caméra du PC (facultative)
         </h2>
         <button
           type="button"
@@ -79,7 +79,7 @@ export default function LocalCameraCard({
       </div>
       <p className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground">
         <Camera className="h-3 w-3" />
-        Cette source reste disponible dans le mélangeur.
+        La caméra du PC est facultative. Les téléphones connectés peuvent assurer toute la captation.
       </p>
     </section>
   );

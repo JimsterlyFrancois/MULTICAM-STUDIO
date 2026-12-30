@@ -1,25 +1,18 @@
+// Les téléphones et le PC sont supposés partager le même réseau local.
+// Les candidats ICE locaux suffisent ; aucune dépendance STUN/TURN Internet au démarrage.
+// Un relais TURN pourra être ajouté uniquement pour les connexions distantes facultatives.
 import { postSignal as postSignalFn } from "@/lib/server-fns";
 
-export const RTC_CONFIG = {
-  iceServers: [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
-  ],
-};
+export const RTC_CONFIG = { iceServers: [] };
 
 export async function sendSignal({ sessionId, cameraId, role, type, payload }) {
   try {
-    await postSignalFn({
-      data: { sessionId, cameraId, role, type, payload: JSON.stringify(payload) },
-    });
+    await postSignalFn({ data: { sessionId, cameraId, role, type, payload: JSON.stringify(payload) } });
   } catch {
-    // a dropped signaling message is retried by the next negotiation round
+    // La signalisation locale sera assurée par le serveur LAN dans la version offline-first.
   }
 }
 
 export function safeParse(payload) {
-  try {
-    return JSON.parse(payload);
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(payload); } catch { return null; }
 }
