@@ -1,0 +1,83 @@
+{
+  "type": "object",
+  "name": "Session",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Nom de la production"
+    },
+    "join_code": {
+      "type": "string",
+      "description": "Code d'autorisation \u00e0 6 caract\u00e8res"
+    },
+    "director_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "live",
+        "standby",
+        "ended"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "standby"
+    },
+    "recording_state": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "recording",
+        "paused"
+      ],
+      "enumColors": [
+        "gray",
+        "red",
+        "yellow"
+      ],
+      "default": "idle"
+    },
+    "active_camera_id": {
+      "type": "string"
+    },
+    "record_quality": {
+      "type": "string",
+      "enum": [
+        "720p",
+        "1080p"
+      ],
+      "default": "720p"
+    },
+    "broadcast_target": {
+      "type": "string"
+    },
+    "broadcast_rtmp_url": {
+      "type": "string"
+    },
+    "broadcast_note": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "title",
+    "join_code"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {}
+  }
+}
