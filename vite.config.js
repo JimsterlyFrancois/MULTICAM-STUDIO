@@ -38,7 +38,7 @@ export default defineConfig({
     tanstackStart({
       srcDirectory: "src",
       prerender: process.env.BUILD_ANDROID === "1"
-        ? { enabled: true, crawlLinks: false, failOnError: true, autoSubfolderIndex: false }
+        ? { enabled: true, autoStaticPathsDiscovery: false, crawlLinks: false, failOnError: true, autoSubfolderIndex: false }
         : { enabled: false },
     }),
     react(),
