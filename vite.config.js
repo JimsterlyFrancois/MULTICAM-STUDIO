@@ -35,7 +35,12 @@ export default defineConfig({
   plugins: [
     // No inspector: a restarted dev server would race the old one for port 9229 and crash.
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
-    tanstackStart({ srcDirectory: "src" }),
+    tanstackStart({
+      srcDirectory: "src",
+      prerender: process.env.BUILD_ANDROID === "1"
+        ? { enabled: true, crawlLinks: false, failOnError: true, autoSubfolderIndex: false }
+        : { enabled: false },
+    }),
     react(),
   ],
 });
