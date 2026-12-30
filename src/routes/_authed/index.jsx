@@ -9,7 +9,7 @@ import { storageEstimate } from "@/lib/offlineLibrary";
 import { useAuth } from "@/lib/AuthContext";
 import { deviceId, rememberedSessions } from "@/lib/guest";
 import { readDeviceMode, saveDeviceMode } from "@/lib/deviceMode";
-import DeviceModePicker from "@/components/auth/DeviceModePicker";
+import DeviceModePicker from "@/components/auth/DeviceModePicker";\nimport { isAndroidApp } from "@/lib/nativeApp";
 
 export const Route = createFileRoute("/_authed/")({
   component: HomePage,
@@ -41,7 +41,7 @@ function HomePage() {
 
   const firstName = (user?.full_name || "").split(" ")[0];
 
-  useEffect(() => setMode(readDeviceMode() || ""), []);
+  useEffect(() => {\n    if (androidApp) {\n      navigate({ to: "/camera", replace: true });\n      return;\n    }\n    setMode(readDeviceMode() || "");\n  }, [androidApp, navigate]);
 
   const chooseMode = (next) => {
     saveDeviceMode(next);
