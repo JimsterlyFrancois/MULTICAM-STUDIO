@@ -1,0 +1,65 @@
+name: MULTICAM STUDIO - Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Build Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Check Windows packaging configuration
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $hasElectron = $package.devDependencies.electron -or $package.dependencies.electron
+          $hasBuilder = $package.devDependencies.'electron-builder' -or $package.dependencies.'electron-builder'
+          $hasForge = $package.devDependencies.'@electron-forge/cli' -or $package.dependencies.'@electron-forge/cli'
+
+          if (-not $hasElectron) {
+            throw "Windows EXE not generated: Electron is not declared in package.json. The project needs its Windows desktop wrapper first."
+          }
+
+          if ($hasBuilder) {
+            if (-not $package.build) {
+              throw "electron-builder is installed but package.json has no 'build' configuration. Add the Windows packaging configuration first."
+            }
+            npx electron-builder --win nsis --x64
+          }
+          elseif ($hasForge) {
+            npx electron-forge make --platform win32 --arch x64
+          }
+          else {
+            throw "Windows EXE not generated: no supported Windows packager (electron-builder or Electron Forge) is configured."
+          }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MULTICAM-STUDIO-Windows-EXE
+          path: |
+            dist/**/*.exe
+            out/make/**/*.exe
+            release/**/*.exe
+          if-no-files-found: error
+          retention-days: 14
