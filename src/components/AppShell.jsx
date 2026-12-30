@@ -89,6 +89,7 @@ export default function AppShell({ children }) {
     setNative(isNativeApp());
   }, []);
 
+  const visibleNav = native ? NAV.filter((item) => item.to === "/camera") : NAV;
   const tab = tabOf(pathname);
   const fullBleed = pathname.startsWith("/studio") || /^\/camera\/./.test(pathname);
 
@@ -155,7 +156,7 @@ export default function AppShell({ children }) {
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-border/70 bg-card/60 px-4 py-6 backdrop-blur lg:flex">
         <BrandMark />
         <nav className="mt-9 flex flex-1 flex-col gap-1">
-          {NAV.map((item) => {
+          {visibleNav.map((item) => {
             const active = isActive(pathname, item);
             const Icon = item.icon;
             return (
