@@ -35,7 +35,7 @@ Application de régie multicaméra conçue selon un modèle **offline-first**.
 - Le signal WebRTC utilise actuellement une signalisation serveur et doit être remplacé par le serveur LAN pour le mode sans Internet. Le jumelage et la création de session Android dépendent donc encore du service en ligne.
 - Le paquet Windows EXE est configuré par GitHub Actions. Le paquet Android dispose maintenant d'une configuration Capacitor et d'un workflow de génération APK ; le binaire doit encore être produit et testé sur appareil.
 - La caméra locale du réalisateur était activée par défaut ; ce comportement est corrigé dans cette mise à jour.
-- L'interface Android ouvre directement l'espace caméra ; les écrans de régie PC ne sont pas proposés comme écran d'accueil sur téléphone. La configuration APK et les permissions Android caméra/micro sont préparées, mais l'accès média natif, le jumelage LAN, le mode modérateur et le fonctionnement offline-first restent à valider/implémenter. Cette branche ne doit pas être publiée comme version offline-first complète avant ces étapes.
+- L'interface Android ouvre directement l'espace caméra et réduit la navigation à cet espace. Le bundle de l'application est embarqué dans l'APK ; l'écran de jumelage et les appels de session utilisent encore les API cloud. Le jumelage LAN sans Internet, le mode modérateur, l'accès média en arrière-plan et le vrai fonctionnement offline-first restent à implémenter/tester. L'APK de cette étape sert à valider l'installation et l'interface Android, pas encore à produire un direct local autonome.
 
 ## Infrastructure cloud déjà préparée
 
