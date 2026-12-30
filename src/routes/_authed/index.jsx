@@ -109,12 +109,12 @@ function HomePage() {
         <div>
           <p className="label-xs">Console de production</p>
           <h1 className="mt-1 font-display text-3xl font-semibold uppercase tracking-[0.04em] sm:text-4xl">
-            {firstName ? `Bonjour ${firstName}` : "Bonjour"}
+            {firstName ? firstName : "Studio"}
           </h1>
         </div>
         <span className="flex items-center gap-2 rounded-full border border-border/80 px-3 py-1.5 text-[11px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          Jusqu'à 5 appareils par session
+          5 caméras max.
         </span>
       </div>
 
@@ -128,9 +128,7 @@ function HomePage() {
             Un seul studio.
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Un ordinateur ou un téléphone devient la régie, les autres appareils deviennent des
-            caméras. Vous composez le plan en direct, vous enregistrez la réalisation finale et
-            vous retrouvez chaque production dans votre bibliothèque.
+            Réalisez et enregistrez avec vos téléphones.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link
@@ -138,7 +136,7 @@ function HomePage() {
               className="group inline-flex items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background transition-transform hover:-translate-y-0.5"
             >
               <Clapperboard className="h-4 w-4" />
-              Ouvrir l'espace réalisateur
+              Ouvrir la régie
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
             <Link
@@ -146,7 +144,7 @@ function HomePage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card/70 px-5 py-3 text-sm font-semibold transition-colors hover:bg-accent"
             >
               <Camera className="h-4 w-4" />
-              Rejoindre comme caméra
+              Rejoindre
             </Link>
           </div>
         </div>
@@ -181,9 +179,9 @@ function HomePage() {
           </div>
           {sessions.length === 0 ? (
             <p className="mt-4 rounded-xl border border-dashed border-border px-3 py-6 text-center text-[11px] leading-relaxed text-muted-foreground">
-              Aucune session pour l'instant.
+              Aucune session.
               <br />
-              Créez-en une pour obtenir un code d'accès caméra.
+              Créer une session
             </p>
           ) : (
             <ul className="mt-4 space-y-2">
@@ -228,9 +226,9 @@ function HomePage() {
           </div>
           {productions.length === 0 ? (
             <p className="mt-4 rounded-xl border border-dashed border-border px-3 py-6 text-center text-[11px] leading-relaxed text-muted-foreground">
-              Aucune production enregistrée.
+              Aucune production.
               <br />
-              Lancez un enregistrement depuis la régie.
+              Enregistrer depuis la régie
             </p>
           ) : (
             <ul className="mt-4 space-y-2">
@@ -258,21 +256,6 @@ function HomePage() {
         </section>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          { step: "01", title: "Créez la session", text: "Nommez la production, obtenez un code d'accès à 6 caractères." },
-          { step: "02", title: "Connectez les caméras", text: "Chaque téléphone rejoint avec le code et devient une source." },
-          { step: "03", title: "Réalisez en direct", text: "Changez de plan, enregistrez, partagez la production." },
-        ].map((item) => (
-          <div key={item.step} className="rounded-2xl border border-border/70 p-4">
-            <p className="font-mono text-[11px] text-standby">{item.step}</p>
-            <p className="mt-2 font-display text-base font-semibold uppercase tracking-[0.1em]">
-              {item.title}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.text}</p>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }

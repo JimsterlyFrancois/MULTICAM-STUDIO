@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -83,10 +82,6 @@ function SessionsPage() {
           <h1 className="mt-1 font-display text-3xl font-semibold uppercase tracking-[0.04em] sm:text-4xl">
             Sessions
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Une session regroupe un réalisateur et jusqu'à quatre caméras. Le code d'accès
-            autorise les appareils.
-          </p>
         </div>
 
         <Dialog open={open} onOpenChange={setOpen}>
@@ -101,14 +96,11 @@ function SessionsPage() {
               <DialogTitle className="font-display text-xl uppercase tracking-[0.08em]">
                 Nouvelle production
               </DialogTitle>
-              <DialogDescription>
-                Un code d'accès à six caractères sera généré pour connecter les caméras.
-              </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="session-title" className="label-xs">
-                  Nom de la production
+                  Nom
                 </Label>
                 <Input
                   id="session-title"
@@ -130,7 +122,7 @@ function SessionsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="label-xs">Qualité d'enregistrement</Label>
+                <Label className="label-xs">Qualité</Label>
                 <Select value={quality} onValueChange={setQuality}>
                   <SelectTrigger>
                     <SelectValue />
@@ -144,7 +136,7 @@ function SessionsPage() {
               {error && <p className="text-xs text-onair">{error}</p>}
               <Button type="submit" disabled={creating} className="w-full gap-2">
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}
-                Créer et ouvrir la régie
+                Créer la session
               </Button>
             </form>
           </DialogContent>
@@ -162,7 +154,7 @@ function SessionsPage() {
             Aucune session
           </p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            Créez votre première production pour obtenir un code d'accès caméra.
+            Créer une session
           </p>
         </div>
       ) : (
@@ -222,8 +214,7 @@ function SessionsPage() {
       )}
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Terminer une session ne supprime aucune vidéo. Les productions restent dans la
-        bibliothèque et peuvent être lues hors ligne.
+        Les vidéos restent dans la bibliothèque.
       </p>
     </div>
   );

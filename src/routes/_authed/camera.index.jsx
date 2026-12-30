@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, createFileRoute } from "@tanstack/react-router";
-import { Camera, KeyRound, Loader2, Signal } from "lucide-react";
+import { Camera, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { lookupSession } from "@/lib/server-fns";
 import { joinAsCamera } from "@/lib/studio";
@@ -72,10 +72,6 @@ function CameraJoinPage() {
         <h1 className="mt-1 font-display text-3xl font-semibold uppercase tracking-[0.04em]">
           Rejoindre une session
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Saisissez le code affiché sur le téléphone réalisateur. Cet appareil devient une source
-          vidéo du dispositif.
-        </p>
       </div>
 
       <form onSubmit={join} className="panel space-y-4 p-5">
@@ -101,7 +97,7 @@ function CameraJoinPage() {
 
         <div className="space-y-2">
           <Label htmlFor="camera-name" className="label-xs">
-            Nom de la caméra
+            Nom
           </Label>
           <Input
             id="camera-name"
@@ -137,7 +133,7 @@ function CameraJoinPage() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label className="label-xs">Qualité du flux</Label>
+            <Label className="label-xs">Qualité</Label>
             <Select value={quality} onValueChange={setQuality}>
               <SelectTrigger>
                 <SelectValue />
@@ -160,14 +156,9 @@ function CameraJoinPage() {
 
         <Button type="submit" disabled={loading || code.length < 4} className="w-full gap-2">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-          Rejoindre la session
+          Connecter
         </Button>
 
-        <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
-          <Signal className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          L'image ne part qu'après votre accord : la caméra reste en attente jusqu'à ce que vous
-          démarriez la transmission.
-        </p>
       </form>
     </div>
   );
