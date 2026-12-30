@@ -9,7 +9,8 @@ import { storageEstimate } from "@/lib/offlineLibrary";
 import { useAuth } from "@/lib/AuthContext";
 import { deviceId, rememberedSessions } from "@/lib/guest";
 import { readDeviceMode, saveDeviceMode } from "@/lib/deviceMode";
-import DeviceModePicker from "@/components/auth/DeviceModePicker";\nimport { isAndroidApp } from "@/lib/nativeApp";
+import DeviceModePicker from "@/components/auth/DeviceModePicker";
+import { isAndroidApp } from "@/lib/nativeApp";
 
 export const Route = createFileRoute("/_authed/")({
   component: HomePage,
@@ -31,6 +32,7 @@ function Stat({ icon: Icon, label, value, hint }) {
 }
 
 function HomePage() {
+  const androidApp = isAndroidApp();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState(null);
@@ -41,7 +43,13 @@ function HomePage() {
 
   const firstName = (user?.full_name || "").split(" ")[0];
 
-  useEffect(() => {\n    if (androidApp) {\n      navigate({ to: "/camera", replace: true });\n      return;\n    }\n    setMode(readDeviceMode() || "");\n  }, [androidApp, navigate]);
+  useEffect(() => {
+    if (androidApp) {
+      navigate({ to: "/camera", replace: true });
+      return;
+    }
+    setMode(readDeviceMode() || "");
+  }, [androidApp, navigate]);
 
   const chooseMode = (next) => {
     saveDeviceMode(next);
@@ -50,6 +58,7 @@ function HomePage() {
   };
 
   useEffect(() => {
+    if (androidApp) return undefined;
     let alive = true;
     (async () => {
       try {
@@ -95,7 +104,9 @@ function HomePage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [androidApp]);
+
+  if (androidApp) return null;
 
   return (
     <div className="space-y-6">
