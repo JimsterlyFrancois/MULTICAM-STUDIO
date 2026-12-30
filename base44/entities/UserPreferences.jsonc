@@ -1,0 +1,99 @@
+{
+  "type": "object",
+  "name": "UserPreferences",
+  "properties": {
+    "theme": {
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow"
+      ],
+      "default": "dark"
+    },
+    "default_quality": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "high",
+        "medium",
+        "low"
+      ],
+      "default": "auto"
+    },
+    "record_quality": {
+      "type": "string",
+      "enum": [
+        "720p",
+        "1080p"
+      ],
+      "default": "720p"
+    },
+    "share_target": {
+      "type": "string",
+      "enum": [
+        "system",
+        "download",
+        "whatsapp"
+      ],
+      "enumColors": [
+        "blue",
+        "gray",
+        "green"
+      ],
+      "default": "system"
+    },
+    "storage_warning_mb": {
+      "type": "number",
+      "default": 500
+    },
+    "auto_reconnect": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

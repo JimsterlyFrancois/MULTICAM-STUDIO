@@ -1,0 +1,44 @@
+{
+  "name": "AppRelease",
+  "type": "object",
+  "properties": {
+    "apk_url": {
+      "type": "string",
+      "description": "Lien de t\u00e9l\u00e9chargement du fichier Android APK"
+    },
+    "apk_version": {
+      "type": "string",
+      "description": "Version affich\u00e9e pour l'APK"
+    },
+    "exe_url": {
+      "type": "string",
+      "description": "Lien de t\u00e9l\u00e9chargement du fichier Windows EXE"
+    },
+    "exe_version": {
+      "type": "string",
+      "description": "Version affich\u00e9e pour l'EXE"
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
