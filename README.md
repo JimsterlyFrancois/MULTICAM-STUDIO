@@ -32,10 +32,10 @@ Application de régie multicaméra conçue selon un modèle **offline-first**.
 ## État technique constaté dans l'export Base44
 
 - La bibliothèque IndexedDB stocke actuellement les blobs vidéo, mais les sessions, participants, signaux et métadonnées passent encore par des appels serveur.
-- Le signal WebRTC utilise actuellement une signalisation serveur et doit être remplacé par le serveur LAN pour le mode sans Internet.
-- Le paquet Windows EXE et le paquet Android APK ne sont pas encore configurés dans cette branche.
+- Le signal WebRTC utilise actuellement une signalisation serveur et doit être remplacé par le serveur LAN pour le mode sans Internet. Le jumelage et la création de session Android dépendent donc encore du service en ligne.
+- Le paquet Windows EXE est configuré par GitHub Actions. Le paquet Android dispose maintenant d'une configuration Capacitor et d'un workflow de génération APK ; le binaire doit encore être produit et testé sur appareil.
 - La caméra locale du réalisateur était activée par défaut ; ce comportement est corrigé dans cette mise à jour.
-- Cette branche n'est pas encore une version offline-first complète et ne doit pas être fusionnée ou publiée comme telle avant l'intégration du service LAN, de la base locale et des deux paquets natifs.
+- L'interface Android ouvre directement l'espace caméra ; les écrans de régie PC ne sont pas proposés comme écran d'accueil sur téléphone. La configuration APK et les permissions Android caméra/micro sont préparées, mais l'accès média natif, le jumelage LAN, le mode modérateur et le fonctionnement offline-first restent à valider/implémenter. Cette branche ne doit pas être publiée comme version offline-first complète avant ces étapes.
 
 ## Infrastructure cloud déjà préparée
 
