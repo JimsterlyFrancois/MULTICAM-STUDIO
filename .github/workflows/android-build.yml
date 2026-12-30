@@ -8,7 +8,7 @@ on:
       - "src/**"
       - "public/**"
       - "package.json"
-      - "package-lock.json"
+      - "vite.config.js"
       - "capacitor.config.json"
       - ".github/workflows/android-build.yml"
       - ".github/scripts/**"
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   android-build:
-    name: Build Android APK
+    name: Build installable Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -31,6 +31,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -38,29 +39,32 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install dependencies
+      - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build application
-        run: npm run build
+      - name: Build static Android web application
+        run: BUILD_ANDROID=1 npm run build
 
-      - name: Verify local web bundle
-        run: test -f .output/public/index.html
+      - name: Verify offline web entry point
+        run: test -s .output/public/index.html
 
-      - name: Generate Android project
+      - name: Create native Android project
         run: npx cap add android
 
-      - name: Add camera and microphone permissions
+      - name: Configure Android camera and microphone permissions
         run: python .github/scripts/ensure-android-permissions.py
 
-      - name: Sync Capacitor
+      - name: Sync bundled application into Android
         run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Verify APK
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MULTICAM-STUDIO-Android-APK
