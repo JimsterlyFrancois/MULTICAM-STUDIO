@@ -9,6 +9,6 @@ Application de régie multicaméra construite avec React, TanStack Start et Clou
 - Durable Objects : coordination des salles.
 - WebRTC : transport audio/vidéo entre appareils.
 
-Créer une base D1 nommée `multicam-studio-db` et un bucket R2 nommé `multicam-studio-media`, puis remplacer l'identifiant D1 fictif dans `wrangler.jsonc`. Appliquer les migrations avec `npx wrangler d1 migrations apply multicam-studio-db --local`.
+La base D1 `multicam-studio-db` est créée dans le compte Cloudflare. Appliquer le schéma localement avec `npx wrangler d1 migrations apply multicam-studio-db --local`, puis à distance avec `npx wrangler d1 migrations apply multicam-studio-db --remote`. R2 n'est pas encore activé sur le compte : les enregistrements restent donc locaux jusqu'à l'activation de R2 et la création du bucket `multicam-studio-media`.
 
 Les comptes Base44 ne sont pas transférables : chaque utilisateur doit créer un nouveau mot de passe. La récupération par e-mail nécessitera une liaison Email Workers et un expéditeur vérifié.
