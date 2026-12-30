@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, HardDrive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { items } from "@/lib/db";
 import { formatBytes, formatDate } from "@/lib/format";
 import { deviceId } from "@/lib/guest";
@@ -52,7 +52,7 @@ function LibraryPage() {
 
   const load = async () => {
     try {
-      const page = await base44.entities.Production.filter(
+      const page = await cloudflare.entities.Production.filter(
         { device_id: deviceId() },
         { sort: "-recorded_at", limit: 50 },
       );
@@ -89,7 +89,7 @@ function LibraryPage() {
     }
     if (production.file_uri) {
       try {
-        const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+        const { signed_url } = await cloudflare.integrations.Core.CreateFileSignedUrl({
           file_uri: production.file_uri,
         });
         setSourceUrl(signed_url);
@@ -115,7 +115,7 @@ function LibraryPage() {
         url = URL.createObjectURL(blob);
         temporary = true;
       } else if (production.file_uri) {
-        const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
+        const { signed_url } = await cloudflare.integrations.Core.CreateFileSignedUrl({
           file_uri: production.file_uri,
         });
         url = signed_url;
@@ -166,7 +166,7 @@ function LibraryPage() {
     const nextTitle = renameValue.trim();
     if (!nextTitle) return;
     try {
-      await base44.entities.Production.update(renaming.id, { title: nextTitle });
+      await cloudflare.entities.Production.update(renaming.id, { title: nextTitle });
       setProductions((prev) =>
         prev.map((item) => (item.id === renaming.id ? { ...item, title: nextTitle } : item)),
       );
@@ -181,7 +181,7 @@ function LibraryPage() {
   const confirmDelete = async () => {
     if (!deleting) return;
     try {
-      await base44.entities.Production.delete(deleting.id);
+      await cloudflare.entities.Production.delete(deleting.id);
       await deleteLocalVideo(deleting.id);
       setProductions((prev) => prev.filter((item) => item.id !== deleting.id));
       setOfflineIds((prev) => prev.filter((id) => id !== deleting.id));

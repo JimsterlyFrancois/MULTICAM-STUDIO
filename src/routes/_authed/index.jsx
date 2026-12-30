@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Camera, Clapperboard, Film, HardDrive, Layers, Radio } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { mySessions } from "@/lib/server-fns";
 import { items } from "@/lib/db";
 import { formatBytes, formatDuration, sessionStatusMeta } from "@/lib/format";
@@ -56,7 +56,7 @@ function HomePage() {
         const device = deviceId();
         const [sessionResult, productionPage] = await Promise.all([
           mySessions({ data: { ids: rememberedSessions(), limit: 20 } }),
-          base44.entities.Production.filter(
+          cloudflare.entities.Production.filter(
             { device_id: device },
             { sort: "-recorded_at", limit: 4 },
           ),
@@ -68,11 +68,11 @@ function HomePage() {
         setProductions(productionList);
 
         const [productionCount, shotsCount, sizeResult] = await Promise.all([
-          base44.entities.Production.count({ device_id: device }).catch(
+          cloudflare.entities.Production.count({ device_id: device }).catch(
             () => productionList.length,
           ),
-          base44.entities.ShotLog.count({}).catch(() => 0),
-          base44.entities.Production.aggregate({
+          cloudflare.entities.ShotLog.count({}).catch(() => 0),
+          cloudflare.entities.Production.aggregate({
             query: { device_id: device },
             sum: ["size_bytes"],
           }).catch(() => null),

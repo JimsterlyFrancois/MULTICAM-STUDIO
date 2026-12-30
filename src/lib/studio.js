@@ -1,4 +1,4 @@
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { makeJoinCode } from "@/lib/format";
 import { rememberSession } from "@/lib/guest";
 
@@ -6,7 +6,7 @@ export const MAX_DEVICES = 5;
 export const MAX_CAMERAS = MAX_DEVICES - 1;
 
 export async function createSession({ title, directorName, recordQuality = "720p" }) {
-  const session = await base44.entities.Session.create({
+  const session = await cloudflare.entities.Session.create({
     title: String(title || "").trim() || "Nouvelle production",
     join_code: makeJoinCode(6),
     director_name: directorName || "",
@@ -20,7 +20,7 @@ export async function createSession({ title, directorName, recordQuality = "720p
 }
 
 export async function joinAsCamera({ session, name, facing, quality, resolution }) {
-  return base44.entities.CameraParticipant.create({
+  return cloudflare.entities.CameraParticipant.create({
     session_id: session.id,
     name: String(name || "").trim() || "CAMÉRA",
     device_label:

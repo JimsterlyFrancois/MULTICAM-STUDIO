@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, Radio, Share2, Smartphone, Youtube } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +25,7 @@ export default function BroadcastPanel({ session }) {
   const saveRtmp = async () => {
     setSaving(true);
     try {
-      await base44.entities.Session.update(session.id, {
+      await cloudflare.entities.Session.update(session.id, {
         broadcast_target: "rtmp",
         broadcast_rtmp_url: rtmpUrl.trim(),
         broadcast_note: streamKey.trim(),

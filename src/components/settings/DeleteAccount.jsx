@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +24,7 @@ export default function DeleteAccount() {
     if (!user?.id) return;
     setBusy(true);
     try {
-      await base44.entities.User.delete(user.id);
+      await cloudflare.entities.User.delete(user.id);
       toast.success("Compte supprimé.");
       await logout();
     } catch (error) {

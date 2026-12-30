@@ -1,6 +1,6 @@
 import { ArrowLeft, Mail } from "lucide-react";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthLink, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
@@ -14,22 +14,19 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
-    try {
-      await base44.auth.resetPasswordRequest(email);
-    } catch {
-      // Same outcome either way.
-    } finally {
-      setBusy(false);
-      setSent(true);
-    }
+    try { await cloudflare.auth.resetPasswordRequest(email); setSent(true); setError(""); }
+    catch (err) { setError(err.message || "Le service d’envoi n’est pas configuré."); }
+    finally { setBusy(false); }
   }
 
   return (
     <AuthLayout icon={Mail} title="Reset password" subtitle="We'll send you a link to reset it">
+      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
       {sent ? (
         <p className="text-center text-sm text-foreground">If an account exists with that email, you'll receive a password reset link shortly.</p>
       ) : (

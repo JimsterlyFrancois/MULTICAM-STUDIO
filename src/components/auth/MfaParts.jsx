@@ -8,26 +8,12 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { loadSignInOptions } from "@/lib/authMfaFlow";
+
 import { safeReturnTo } from "@/lib/authReturnTo";
 
 // Building blocks shared by MfaFlow, MfaMethodSetup and MfaManage.
 
-let appInfo;
-
-// The app's name and sign-in settings, as login-info reports them.
-export function useAppInfo() {
-  const [info, setInfo] = useState(null);
-  useEffect(() => {
-    // A failed lookup is not kept, so the next page that asks tries again.
-    appInfo ||= loadSignInOptions().catch(() => {
-      appInfo = undefined;
-      return {};
-    });
-    appInfo.then((value) => setInfo(value || {}));
-  }, []);
-  return info;
-}
+export function useAppInfo(){return {name:"MULTICAM STUDIO",auth_config:{enable_email_code_login:false,enable_username_password:true,enable_google_login:false,mfa_policy:"disabled"},password_policy:null};}
 
 // A whole page holding one MFA card. MfaFlow and MfaManage are card content, so a page that
 // shows them returns <MfaScreen> in place of its own layout instead of nesting them in its card.

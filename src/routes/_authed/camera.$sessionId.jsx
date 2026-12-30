@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { cameraTick } from "@/lib/server-fns";
 import { useLocalCamera } from "@/hooks/useLocalCamera";
 import { useCameraPublisher } from "@/hooks/useCameraPublisher";
@@ -113,7 +113,7 @@ function CameraSessionPage() {
 
   useEffect(() => {
     if (!participantId || !initialisedRef.current) return;
-    base44.entities.CameraParticipant.update(participantId, {
+    cloudflare.entities.CameraParticipant.update(participantId, {
       transmission_state: transmitting ? "transmitting" : "idle",
       connection_state: transmitting ? "transmitting" : "connected",
       last_seen: new Date().toISOString(),
@@ -126,7 +126,7 @@ function CameraSessionPage() {
 
   const persist = (patch) => {
     if (!participantId) return;
-    base44.entities.CameraParticipant.update(participantId, patch).catch(() => {});
+    cloudflare.entities.CameraParticipant.update(participantId, patch).catch(() => {});
   };
 
   const handleFlip = () => {
@@ -144,7 +144,7 @@ function CameraSessionPage() {
   const handleLeave = async () => {
     setTransmitting(false);
     if (participantId) {
-      await base44.entities.CameraParticipant.update(participantId, {
+      await cloudflare.entities.CameraParticipant.update(participantId, {
         connection_state: "disconnected",
         transmission_state: "idle",
       }).catch(() => {});

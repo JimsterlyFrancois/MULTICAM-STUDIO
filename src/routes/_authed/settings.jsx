@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { HardDrive, Loader2, Monitor, Moon, Save, Sun } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { first, items } from "@/lib/db";
 import { formatBytes } from "@/lib/format";
 import { storageEstimate } from "@/lib/offlineLibrary";
@@ -93,8 +93,8 @@ function SettingsPage() {
       }
       try {
         const [preferencePage, capturePage] = await Promise.all([
-          base44.entities.UserPreferences.list({ sort: "-created_date", limit: 1 }),
-          base44.entities.CaptureSettings.list({ sort: "-created_date", limit: 1 }),
+          cloudflare.entities.UserPreferences.list({ sort: "-created_date", limit: 1 }),
+          cloudflare.entities.CaptureSettings.list({ sort: "-created_date", limit: 1 }),
         ]);
         if (!alive) return;
         const storedPreferences = first(preferencePage);
@@ -157,15 +157,15 @@ function SettingsPage() {
         return;
       }
 
-      if (preferenceId) await base44.entities.UserPreferences.update(preferenceId, payload);
+      if (preferenceId) await cloudflare.entities.UserPreferences.update(preferenceId, payload);
       else {
-        const created = await base44.entities.UserPreferences.create(payload);
+        const created = await cloudflare.entities.UserPreferences.create(payload);
         setPreferenceId(created.id);
       }
 
-      if (captureId) await base44.entities.CaptureSettings.update(captureId, capturePayload);
+      if (captureId) await cloudflare.entities.CaptureSettings.update(captureId, capturePayload);
       else {
-        const created = await base44.entities.CaptureSettings.create(capturePayload);
+        const created = await cloudflare.entities.CaptureSettings.create(capturePayload);
         setCaptureId(created.id);
       }
 

@@ -1,6 +1,6 @@
 import { Loader2, Lock, LogIn, Mail } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
 import { Button } from "@/components/ui/button";
@@ -141,7 +141,7 @@ export function LoginPage() {
           return;
         }
         if (!result.pending_approval) {
-          base44.auth.setToken(result.access_token);
+          cloudflare.auth.setToken(result.access_token);
           window.location.href = destination;
           return;
         }
@@ -272,8 +272,7 @@ export function LoginPage() {
       <div className="mb-5">
         <DeviceModePicker value={deviceMode} onChange={chooseMode} />
       </div>
-      <GoogleButton returnTo={destination} onError={setError} />
-      <OrDivider />
+      {authConfig?.enable_google_login && <><GoogleButton returnTo={destination} onError={setError} /><OrDivider /></>}
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2">

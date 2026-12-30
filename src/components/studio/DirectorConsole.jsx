@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, Loader2, Power, VideoOff } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { studioTick } from "@/lib/server-fns";
 import { useLocalCamera } from "@/hooks/useLocalCamera";
 import { useRemoteCameras } from "@/hooks/useRemoteCameras";
@@ -180,7 +180,7 @@ export default function DirectorConsole({ sessionId }) {
   useEffect(() => {
     if (!session || !activeId) return;
     if (session.active_camera_id === activeId) return;
-    base44.entities.Session.update(session.id, { active_camera_id: activeId }).catch(() => {});
+    cloudflare.entities.Session.update(session.id, { active_camera_id: activeId }).catch(() => {});
     setSession((prev) => (prev ? { ...prev, active_camera_id: activeId } : prev));
     if (recorder.state === "recording") {
       const at = new Date().toISOString();
@@ -188,7 +188,7 @@ export default function DirectorConsole({ sessionId }) {
         ...shotsRef.current,
         { camera_id: activeId, camera_name: activeName, at },
       ];
-      base44.entities.ShotLog.create({
+      cloudflare.entities.ShotLog.create({
         session_id: session.id,
         camera_id: activeId,
         camera_name: activeName,
@@ -199,7 +199,7 @@ export default function DirectorConsole({ sessionId }) {
   }, [activeId, session?.id, session?.active_camera_id, activeName, recorder.state]);
 
   const setRecordingState = (state, extra = {}) => {
-    base44.entities.Session.update(sessionId, { recording_state: state, ...extra }).catch(() => {});
+    cloudflare.entities.Session.update(sessionId, { recording_state: state, ...extra }).catch(() => {});
     setSession((prev) => (prev ? { ...prev, recording_state: state, ...extra } : prev));
   };
 
@@ -243,8 +243,8 @@ export default function DirectorConsole({ sessionId }) {
       const file = new File([result.blob], `production-${Date.now()}.${extension}`, {
         type: result.mimeType,
       });
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-      const production = await base44.entities.Production.create({
+      const { file_uri } = await cloudflare.integrations.Core.UploadPrivateFile({ file });
+      const production = await cloudflare.entities.Production.create({
         title: `${session.title} — ${new Date().toLocaleDateString("fr-FR")}`,
         session_id: session.id,
         session_title: session.title,
@@ -260,7 +260,7 @@ export default function DirectorConsole({ sessionId }) {
       });
       const storedLocally = await saveLocalVideo(production.id, result.blob);
       if (storedLocally) {
-        base44.entities.Production.update(production.id, { offline_ready: true }).catch(() => {});
+        cloudflare.entities.Production.update(production.id, { offline_ready: true }).catch(() => {});
       }
       toast.success("Production enregistrée dans la bibliothèque.");
     } catch {
@@ -272,7 +272,7 @@ export default function DirectorConsole({ sessionId }) {
 
   const handleEnd = async () => {
     if (recorder.state !== "idle") await recorder.stop().catch(() => {});
-    await base44.entities.Session.update(sessionId, {
+    await cloudflare.entities.Session.update(sessionId, {
       status: "ended",
       recording_state: "idle",
       ended_at: new Date().toISOString(),

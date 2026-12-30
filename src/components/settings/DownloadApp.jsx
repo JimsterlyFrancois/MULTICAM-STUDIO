@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, Loader2, Monitor, Smartphone } from "lucide-react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { items } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +52,7 @@ export default function DownloadApp({ isAdmin }) {
     let alive = true;
     (async () => {
       try {
-        const page = await base44.entities.AppRelease.list({ sort: "-created_date", limit: 1 });
+        const page = await cloudflare.entities.AppRelease.list({ sort: "-created_date", limit: 1 });
         if (!alive) return;
         const stored = items(page)[0] ?? null;
         if (stored) {
@@ -79,10 +79,10 @@ export default function DownloadApp({ isAdmin }) {
     setSaving(true);
     try {
       if (release) {
-        await base44.entities.AppRelease.update(release.id, form);
+        await cloudflare.entities.AppRelease.update(release.id, form);
         setRelease({ ...release, ...form });
       } else {
-        const created = await base44.entities.AppRelease.create(form);
+        const created = await cloudflare.entities.AppRelease.create(form);
         setRelease(created);
       }
       toast.success("Fichiers enregistrés.");

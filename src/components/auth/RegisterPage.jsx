@@ -1,7 +1,7 @@
 import { Lock, Mail, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { MfaFlow } from "@/components/auth/MfaFlow";
 import { MfaScreen, useAppInfo } from "@/components/auth/MfaParts";
@@ -66,9 +66,8 @@ export function RegisterPage() {
     }
     setBusy(true);
     try {
-      const result = await base44.auth.register({ email, password });
-      setBreached(Boolean(result?.password_breached));
-      setStep("otp");
+      await cloudflare.auth.register({ email, password });
+      window.location.href = returnTo;
     } catch (err) {
       setError(passwordErrorMessage(err, rules, "Registration failed"));
     } finally {
@@ -87,7 +86,7 @@ export function RegisterPage() {
         setBusy(false);
         return;
       }
-      const result = await base44.auth.verifyOtp({ email, otpCode });
+      const result = await cloudflare.auth.verifyOtp({ email, otpCode });
       if (result?.mfa_required) {
         setMfaChallenge(result);
         return;
@@ -99,7 +98,7 @@ export function RegisterPage() {
         setBusy(false);
         return;
       }
-      if (result?.access_token) base44.auth.setToken(result.access_token);
+      if (result?.access_token) cloudflare.auth.setToken(result.access_token);
       // Verified, with a breach warning the user hasn't seen yet: they read it before going on.
       if (result?.password_breached && !breached) {
         setStep("verified_with_note");
@@ -120,7 +119,7 @@ export function RegisterPage() {
     setError("");
     setConfirmationToken(null);
     try {
-      await base44.auth.resendOtp(email);
+      await cloudflare.auth.resendOtp(email);
       toast("Code sent", { description: "Check your email for the new code." });
     } catch (err) {
       if (isAlreadyVerified(err)) setStep("already_verified");

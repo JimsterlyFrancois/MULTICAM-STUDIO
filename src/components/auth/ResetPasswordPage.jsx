@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Lock } from "lucide-react";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { cloudflare } from "@/api/cloudflareClient";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { useAppInfo } from "@/components/auth/MfaParts";
 import { AuthError, SubmitButton } from "@/components/auth/parts";
@@ -35,7 +35,7 @@ export function ResetPasswordPage() {
     }
     setBusy(true);
     try {
-      const result = await base44.auth.resetPassword({ resetToken: token, newPassword: password });
+      const result = await cloudflare.auth.resetPassword({ resetToken: token, newPassword: password });
       if (result?.password_breached) {
         setBreachedNote(true);
         setBusy(false);
