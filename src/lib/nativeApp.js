@@ -1,5 +1,3 @@
-let fromUrl = null;
-
 function capacitor() {
   if (typeof window === "undefined") return null;
   return window.Capacitor || null;
@@ -7,16 +5,7 @@ function capacitor() {
 
 export function isNativeApp() {
   if (typeof window === "undefined") return false;
-  if (window.base44App) return true;
-  if (capacitor()?.isNativePlatform?.()) return true;
-  if (fromUrl === null) {
-    try {
-      fromUrl = new URLSearchParams(window.location.search).get("base44_native") === "1";
-    } catch {
-      fromUrl = false;
-    }
-  }
-  return fromUrl;
+  return Boolean(window.base44App || capacitor()?.isNativePlatform?.());
 }
 
 export function nativePlatform() {
