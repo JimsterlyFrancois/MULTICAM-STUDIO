@@ -15,8 +15,8 @@ L’installateur du run 52995899663 avait une signature Authenticode absente. Ce
 
 - Le paquet Windows embarque un service local pour les sessions, les participants, les données de production et la signalisation WebRTC. Il n’utilise plus une simple interface statique comme unique couche applicative.
 - Les métadonnées locales et la clé de jumelage sont protégées avec Electron SafeStorage ; le lancement est refusé lorsque le stockage sécurisé n’est pas disponible.
-- Le service local est limité à l’interface sur localhost et à une API LAN protégée par une clé secrète aléatoire propre à l’installation.
-- Les téléphones Android peuvent saisir l’adresse IPv4 privée du PC et la clé de jumelage. Les appareils doivent partager le même réseau local. Le jumelage QR n’est pas encore implémenté.
+- Le service local est limité à l’interface sur localhost et à une API LAN protégée par une clé secrète aléatoire propre à l’installation. Les requêtes sont également limitées aux adresses IPv4 privées ou à la boucle locale.
+- Les téléphones Android peuvent saisir l’adresse IPv4 privée du PC et la clé de jumelage. Les appareils doivent partager le même réseau local de confiance. Le pare-feu Windows doit autoriser uniquement les réseaux privés. Le jumelage QR n’est pas encore implémenté.
 - Les vidéos sont stockées dans la bibliothèque IndexedDB du profil local ; elles ne sont pas encore chiffrées par SafeStorage. Il faut protéger le compte Windows et activer le chiffrement du disque pour limiter l’accès aux fichiers du profil.
 - Les routes locales n’activent pas le stockage cloud ; les données cloud restent une option distincte.
 - Les dépendances sont verrouillées dans package-lock.json ; l’audit des dépendances est exécuté dans les workflows.
