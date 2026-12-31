@@ -44,18 +44,19 @@ export const Route = createFileRoute("/api/files")({
         if (!(file instanceof File) || file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
           return reply({ error: "Fichier invalide ou trop volumineux (maximum 1 Go)." }, 400);
         }
-        if (!ALLOWED_TYPES.has(file.type)) {
+        const mimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+        if (!ALLOWED_TYPES.has(mimeType)) {
           return reply({ error: "Format refusé : seuls les fichiers MP4 et WebM sont acceptés." }, 415);
         }
         if (!env.MEDIA_BUCKET) {
           return reply({ error: "Le stockage cloud n'est pas configuré." }, 503);
         }
 
-        const extension = file.type === "video/mp4" ? "mp4" : "webm";
+        const extension = mimeType === "video/mp4" ? "mp4" : "webm";
         const key = `users/${user.id}/productions/${crypto.randomUUID()}.${extension}`;
         await env.MEDIA_BUCKET.put(key, file.stream(), {
           httpMetadata: {
-            contentType: file.type,
+            contentType: mimeType,
             contentDisposition: "attachment",
             cacheControl: "private, no-store",
           },
