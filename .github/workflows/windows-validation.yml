@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-windows-package:
     name: Build, scan and discard Windows test package
