@@ -262,7 +262,7 @@ function apiStudio(request, response, body) {
   const data = body.data && typeof body.data === "object" ? body.data : body;
   const operation = String(body.operation || "");
   const owner = ownerFor(request);
-  const records = (entity, predicate = () => true) => findRecords(entity, predicate);
+  const records = (entity, predicate = () => true) => findRecords(entity, predicate).map(publicRecord);
   const get = (entity, id) => store.records.find((item) => item.entity === entity && item.id === id);
   const saveSignal = (payload) => createRecord("Signal", owner, payload);
 
@@ -288,7 +288,7 @@ function apiStudio(request, response, body) {
   if (operation === "mySessions") {
     const limit = Math.max(1, Math.min(Number(data.limit) || 20, 50));
     const sessions = records("Session", (item) => item.owner_id === owner).slice(0, limit).map((item) => ({
-      ...sessionView(publicRecord(item)),
+      ...sessionView(item),
       devices: records("CameraParticipant", (participant) => participant.session_id === item.id).length,
     }));
     return sendJson(response, 200, { sessions });
