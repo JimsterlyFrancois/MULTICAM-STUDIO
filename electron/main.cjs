@@ -208,6 +208,19 @@ function isLoopbackRequest(request) {
     (host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`);
 }
 
+function isPrivateLanClient(request) {
+  const remote = String(request.socket?.remoteAddress || "").toLowerCase();
+  if (remote === "::1" || remote === "127.0.0.1" || remote === "::ffff:127.0.0.1") return true;
+  const address = remote.startsWith("::ffff:") ? remote.slice(7) : remote;
+  const parts = address.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+  return parts[0] === 10 ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168);
+}
+
 function applyCors(request, response) {
   const origin = request.headers.origin;
   if (!origin) return isLoopbackRequest(request);
@@ -454,6 +467,9 @@ function privateLanAddresses() {
 }
 
 async function handleApi(request, response, pathname) {
+  if (!isPrivateLanClient(request)) {
+    return sendJson(response, 403, { error: "Le service local accepte uniquement les connexions du PC ou du réseau privé." });
+  }
   if (pathname === "/api/host" && request.method === "GET" && isLoopbackRequest(request) && !request.headers.origin) {
     return sendJson(response, 200, { port: PORT, addresses: privateLanAddresses(), token: hostToken });
   }
