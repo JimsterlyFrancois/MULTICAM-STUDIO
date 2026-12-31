@@ -1,11 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RTC_CONFIG, safeParse, sendSignal } from "@/lib/webrtc";
 
 export function useRemoteCameras({ sessionId, cameras = [], signals = [] }) {
   const [streams, setStreams] = useState({});
   const [states, setStates] = useState({});
+  const [controlStates, setControlStates] = useState({});
   const peersRef = useRef(new Map());
   const processedRef = useRef(new Set());
+
+  const sendCommand = useCallback((cameraId, command, value) => {
+    const entry = peersRef.current.get(cameraId);
+    const channel = entry?.channel;
+    if (!channel || channel.readyState !== "open") return false;
+    const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    try {
+      channel.send(JSON.stringify({ kind: "command", id, command, value }));
+      setControlStates((previous) => ({
+        ...previous,
+        [cameraId]: { ...previous[cameraId], pending: command, error: null },
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     const peers = peersRef.current;
@@ -20,9 +38,15 @@ export function useRemoteCameras({ sessionId, cameras = [], signals = [] }) {
         }
         peers.delete(cameraId);
       }
-      setStreams((prev) => {
-        if (!(cameraId in prev)) return prev;
-        const next = { ...prev };
+      setStreams((previous) => {
+        if (!(cameraId in previous)) return previous;
+        const next = { ...previous };
+        delete next[cameraId];
+        return next;
+      });
+      setControlStates((previous) => {
+        if (!(cameraId in previous)) return previous;
+        const next = { ...previous };
         delete next[cameraId];
         return next;
       });
@@ -30,28 +54,52 @@ export function useRemoteCameras({ sessionId, cameras = [], signals = [] }) {
 
     const connect = async (cameraId) => {
       const pc = new RTCPeerConnection(RTC_CONFIG);
-      const entry = { pc, pending: [], ready: false, createdAt: Date.now() };
+      const entry = { pc, channel: null, pending: [], ready: false, createdAt: Date.now() };
       peers.set(cameraId, entry);
+
+      const channel = pc.createDataChannel("camera-control");
+      entry.channel = channel;
+      channel.onopen = () => {
+        setControlStates((previous) => ({
+          ...previous,
+          [cameraId]: { ...previous[cameraId], channelOpen: true, pending: null },
+        }));
+      };
+      channel.onclose = () => {
+        setControlStates((previous) => ({
+          ...previous,
+          [cameraId]: { ...previous[cameraId], channelOpen: false, pending: null },
+        }));
+      };
+      channel.onmessage = (event) => {
+        const message = safeParse(event.data);
+        if (message?.kind !== "state") return;
+        setControlStates((previous) => ({
+          ...previous,
+          [cameraId]: {
+            ...previous[cameraId],
+            ...(message.state || {}),
+            channelOpen: true,
+            pending: null,
+            error: message.ok === false ? message.error || "Commande refusée." : null,
+          },
+        }));
+      };
+
       pc.addTransceiver("video", { direction: "recvonly" });
       pc.addTransceiver("audio", { direction: "recvonly" });
-
       pc.ontrack = (event) => {
         const stream = event.streams?.[0];
-        if (stream) setStreams((prev) => ({ ...prev, [cameraId]: stream }));
+        if (stream) setStreams((previous) => ({ ...previous, [cameraId]: stream }));
       };
+
       const queued = [];
       let flushTimer = null;
       const flush = () => {
         flushTimer = null;
         if (!queued.length) return;
         const batch = queued.splice(0, 12);
-        sendSignal({
-          sessionId,
-          cameraId,
-          role: "director",
-          type: "candidate",
-          payload: batch,
-        });
+        sendSignal({ sessionId, cameraId, role: "director", type: "candidate", payload: batch });
         if (queued.length && !flushTimer) flushTimer = setTimeout(flush, 350);
       };
       pc.onicecandidate = (event) => {
@@ -60,7 +108,7 @@ export function useRemoteCameras({ sessionId, cameras = [], signals = [] }) {
         if (!flushTimer) flushTimer = setTimeout(flush, 350);
       };
       pc.onconnectionstatechange = () => {
-        setStates((prev) => ({ ...prev, [cameraId]: pc.connectionState }));
+        setStates((previous) => ({ ...previous, [cameraId]: pc.connectionState }));
         if (pc.connectionState === "failed") closePeer(cameraId);
       };
 
@@ -151,5 +199,5 @@ export function useRemoteCameras({ sessionId, cameras = [], signals = [] }) {
     };
   }, []);
 
-  return { streams, states };
+  return { streams, states, controlStates, sendCommand };
 }

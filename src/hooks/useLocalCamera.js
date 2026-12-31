@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const RESOLUTION_HEIGHTS = { "480p": 480, "720p": 720, "1080p": 1080 };
 
@@ -10,6 +10,7 @@ export function useLocalCamera({ enabled, facing = "back", resolution = "720p", 
   useEffect(() => {
     if (!enabled) {
       setStream(null);
+      setTorchOn(false);
       return undefined;
     }
     let active = true;
@@ -52,18 +53,18 @@ export function useLocalCamera({ enabled, facing = "back", resolution = "720p", 
     };
   }, [enabled, facing, resolution, audio]);
 
-  const setTorch = async (value) => {
+  const setTorch = useCallback(async (value) => {
     const track = stream?.getVideoTracks?.()[0];
     if (!track) return false;
     try {
-      await track.applyConstraints({ advanced: [{ torch: value }] });
-      setTorchOn(value);
+      await track.applyConstraints({ advanced: [{ torch: Boolean(value) }] });
+      setTorchOn(Boolean(value));
       return true;
     } catch {
       setTorchOn(false);
       return false;
     }
-  };
+  }, [stream]);
 
   return { stream, error, torchOn, setTorch };
 }

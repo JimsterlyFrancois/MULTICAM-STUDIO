@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { RTC_CONFIG, safeParse, sendSignal } from "@/lib/webrtc";
 
-export function useCameraPublisher({ sessionId, cameraId, stream, enabled, signals = [] }) {
+export function useCameraPublisher({
+  sessionId,
+  cameraId,
+  stream,
+  enabled,
+  signals = [],
+  onControl,
+}) {
   const [state, setState] = useState("idle");
   const pcRef = useRef(null);
   const processedRef = useRef(new Set());
@@ -34,8 +41,7 @@ export function useCameraPublisher({ sessionId, cameraId, stream, enabled, signa
   }, [enabled, stream]);
 
   useEffect(() => {
-    if (!sessionId || !cameraId) return;
-    if (!enabled || !stream) return;
+    if (!sessionId || !cameraId || !enabled || !stream) return;
     let cancelled = false;
 
     const closePeer = () => {
@@ -55,19 +61,43 @@ export function useCameraPublisher({ sessionId, cameraId, stream, enabled, signa
       pcRef.current = pc;
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
+      pc.ondatachannel = (event) => {
+        const channel = event.channel;
+        channel.onmessage = async (messageEvent) => {
+          const message = safeParse(messageEvent.data);
+          if (message?.kind !== "command" || !message.id) return;
+          try {
+            const state = await onControl?.({
+              command: message.command,
+              value: message.value,
+            });
+            if (channel.readyState === "open") {
+              channel.send(
+                JSON.stringify({ kind: "state", id: message.id, ok: true, state: state || {} }),
+              );
+            }
+          } catch (error) {
+            if (channel.readyState === "open") {
+              channel.send(
+                JSON.stringify({
+                  kind: "state",
+                  id: message.id,
+                  ok: false,
+                  error: error?.message || "Commande non prise en charge.",
+                }),
+              );
+            }
+          }
+        };
+      };
+
       const queued = [];
       let flushTimer = null;
       const flush = () => {
         flushTimer = null;
         if (!queued.length) return;
         const batch = queued.splice(0, 12);
-        sendSignal({
-          sessionId,
-          cameraId,
-          role: "camera",
-          type: "candidate",
-          payload: batch,
-        });
+        sendSignal({ sessionId, cameraId, role: "camera", type: "candidate", payload: batch });
         if (queued.length && !flushTimer) flushTimer = setTimeout(flush, 350);
       };
       pc.onicecandidate = (event) => {
@@ -121,7 +151,7 @@ export function useCameraPublisher({ sessionId, cameraId, stream, enabled, signa
     return () => {
       cancelled = true;
     };
-  }, [sessionId, cameraId, enabled, stream, signals]);
+  }, [sessionId, cameraId, enabled, stream, signals, onControl]);
 
   useEffect(
     () => () => {
