@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, safeStorage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
@@ -52,32 +52,68 @@ let store = { records: [] };
 let storeFile = "";
 let hostToken = "";
 
+function ensureEncryption() {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Le chiffrement sécurisé du stockage local n’est pas disponible sur cet appareil. MULTICAM STUDIO a été arrêté pour protéger les données.");
+  }
+}
+
+function encryptedEnvelope(value) {
+  ensureEncryption();
+  return JSON.stringify({
+    format: "multicam-safe-v1",
+    payload: safeStorage.encryptString(value).toString("base64"),
+  });
+}
+
+function decryptEnvelope(contents) {
+  const parsed = JSON.parse(contents);
+  if (parsed?.format !== "multicam-safe-v1" || typeof parsed.payload !== "string") {
+    return { value: parsed, legacy: true };
+  }
+  ensureEncryption();
+  const clear = safeStorage.decryptString(Buffer.from(parsed.payload, "base64"));
+  return { value: JSON.parse(clear), legacy: false };
+}
+
 function loadStore() {
   const directory = app.getPath("userData");
   fs.mkdirSync(directory, { recursive: true });
+  ensureEncryption();
+
   storeFile = path.join(directory, "multicam-local-data.json");
-  const tokenFile = path.join(directory, "multicam-lan-token.txt");
+  const tokenFile = path.join(directory, "multicam-lan-token.dat");
+
   if (fs.existsSync(tokenFile)) {
-    hostToken = fs.readFileSync(tokenFile, "utf8").trim();
+    const decrypted = decryptEnvelope(fs.readFileSync(tokenFile, "utf8")).value;
+    hostToken = String(decrypted || "").trim();
   }
   if (!/^[a-f0-9]{64}$/.test(hostToken)) {
     hostToken = crypto.randomBytes(32).toString("hex");
-    fs.writeFileSync(tokenFile, hostToken, { encoding: "utf8", mode: 0o600 });
+    fs.writeFileSync(tokenFile, encryptedEnvelope(hostToken), { encoding: "utf8", mode: 0o600 });
   }
+
   if (!fs.existsSync(storeFile)) return;
   try {
-    const parsed = JSON.parse(fs.readFileSync(storeFile, "utf8"));
-    if (parsed && Array.isArray(parsed.records)) store = parsed;
-  } catch {
+    const decrypted = decryptEnvelope(fs.readFileSync(storeFile, "utf8"));
+    const parsed = decrypted.value;
+    if (!parsed || !Array.isArray(parsed.records)) {
+      throw new Error("Format du stockage local invalide.");
+    }
+    store = parsed;
+    if (decrypted.legacy) persistStore();
+  } catch (error) {
+    if (error.message?.includes("chiffrement sécurisé")) throw error;
     const recovery = `${storeFile}.corrupt-${Date.now()}`;
     try { fs.renameSync(storeFile, recovery); } catch {}
-    store = { records: [] };
+    throw new Error("Le fichier de données locales est illisible. Il a été conservé sous un nom de récupération ; aucune donnée n’a été écrasée.");
   }
 }
 
 function persistStore() {
+  ensureEncryption();
   const temporary = `${storeFile}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(store), { encoding: "utf8", mode: 0o600 });
+  fs.writeFileSync(temporary, encryptedEnvelope(JSON.stringify(store)), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(temporary, storeFile);
 }
 
