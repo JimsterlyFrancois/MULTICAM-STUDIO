@@ -549,8 +549,12 @@ async function handleApi(request, response, pathname) {
   if (!isPrivateLanClient(request)) {
     return sendJson(response, 403, { error: "Le service local accepte uniquement les connexions du PC ou du réseau privé." });
   }
-  if (pathname === "/api/host" && request.method === "GET" && isLoopbackRequest(request) && !request.headers.origin) {
-    return sendJson(response, 200, { port: PORT, addresses: privateLanAddresses(), token: hostToken });
+  if (pathname === "/api/host" && request.method === "GET" && isLoopbackRequest(request)) {
+    return sendJson(response, 200, {
+      port: PORT,
+      addresses: privateLanAddresses(),
+      token: hostToken,
+    });
   }
   if (!applyCors(request, response)) return sendJson(response, 403, { error: "Origine refusée." });
   if (request.method === "OPTIONS") {
