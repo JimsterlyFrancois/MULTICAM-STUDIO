@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Transformez jusqu'à cinq téléphones en studio vidéo multicaméra : régie en direct, changement de plan, enregistrement et bibliothèque.",
+          "Transformez jusqu'à quatre téléphones en studio vidéo multicaméra : régie en direct, changement de plan, enregistrement et bibliothèque.",
       },
       { name: "theme-color", content: "#08090C" },
     ],
