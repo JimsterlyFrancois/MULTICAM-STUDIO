@@ -143,10 +143,9 @@ export const mySessions = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const currentOwner = await owner(data.deviceId);
-    const ids = data.ids || [];
-    if (!ids.length) return { sessions: [] };
-
-    const list = await Promise.all(ids.map((id) => get("Session", id)));
+    // Read the owner's persisted sessions from D1 instead of relying only on localStorage IDs.
+    // This keeps sessions visible if the local remembered-session list is empty or was cleared.
+    const list = await query("Session", "AND owner_id=?", [currentOwner]);
     const valid = list
       .filter((session) => session && session.owner_id === currentOwner)
       .sort((a, b) => String(b.created_date).localeCompare(String(a.created_date)))
