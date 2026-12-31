@@ -79,22 +79,47 @@ jobs:
       - name: Scan test installer with Microsoft Defender
         shell: pwsh
         run: |
-          $scan = Get-Command Start-MpScan -ErrorAction SilentlyContinue
-          if (!$scan) {
-            throw "Validation bloquée : Microsoft Defender n'est pas disponible."
-          }
-          Update-MpSignature
-          Start-MpScan -ScanType CustomScan -ScanPath "$PWD\release"
           $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
           if (!$installer) { throw "L'installateur de test est absent." }
+
+          $mpCmd = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+          if (!(Test-Path $mpCmd)) {
+            $platformRoot = Join-Path $env:ProgramData "Microsoft\Windows Defender\Platform"
+            if (Test-Path $platformRoot) {
+              $mpCmd = Get-ChildItem $platformRoot -Directory |
+                Sort-Object Name -Descending |
+                ForEach-Object { Join-Path $_.FullName "MpCmdRun.exe" } |
+                Where-Object { Test-Path $_ } |
+                Select-Object -First 1
+            }
+          }
+          if (!$mpCmd -or !(Test-Path $mpCmd)) {
+            throw "Validation bloquée : l'outil Microsoft Defender MpCmdRun.exe est absent."
+          }
+
+          & $mpCmd -SignatureUpdate
+          $updateExit = $LASTEXITCODE
+          if ($updateExit -ne 0) {
+            $status = Get-MpComputerStatus -ErrorAction Stop
+            $updated = $status.AntivirusSignatureLastUpdated
+            if (!$updated -or ((Get-Date) - $updated).TotalHours -gt 48) {
+              throw "Validation bloquée : les signatures Defender sont indisponibles ou trop anciennes."
+            }
+            Write-Warning "Mise à jour Defender impossible ; signatures déjà présentes et âgées de moins de 48 heures."
+          }
+
+          & $mpCmd -Scan -ScanType 3 -File "$PWD\release"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Validation bloquée : le scan personnalisé Microsoft Defender a échoué."
+          }
+
           $path = [Regex]::Escape($installer.FullName)
-          $detections = Get-MpThreatDetection | Where-Object {
+          $detections = Get-MpThreatDetection -ErrorAction Stop | Where-Object {
             ($_.Resources -join [Environment]::NewLine) -match $path
           }
           if ($detections) {
-            throw "Validation bloquée : Microsoft Defender a signalé une menace."
+            throw "Validation bloquée : Microsoft Defender a signalé une menace dans l'installateur."
           }
-
       - name: Discard unsigned test package
         if: always()
         shell: pwsh
