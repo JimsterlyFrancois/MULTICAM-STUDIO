@@ -1,4 +1,5 @@
 import { localApiBaseUrl } from "@/lib/localHost";
+import { isAndroidApp } from "@/lib/nativeApp";
 
 const deviceId = () => {
   try {
@@ -37,7 +38,7 @@ const localAuthDisabled = () =>
   new Error("Aucun compte n’est nécessaire pour utiliser MULTICAM STUDIO en mode local.");
 
 const auth = {
-  me: () => (localApiBaseUrl() ? Promise.resolve(null) : request("/api/auth?action=me")),
+  me: () => (localApiBaseUrl() || isAndroidApp() ? Promise.resolve(null) : request("/api/auth?action=me")),
   hasToken: () => !localApiBaseUrl(),
   setToken: () => {},
   register: async () => { if (localApiBaseUrl()) throw localAuthDisabled(); return request("/api/auth?action=register", { method: "POST", body: "{}" }); },
