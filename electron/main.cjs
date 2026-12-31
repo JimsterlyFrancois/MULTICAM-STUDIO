@@ -134,7 +134,11 @@ function sendJson(response, status, data, extraHeaders = {}) {
 
 function applyCors(request, response) {
   const origin = request.headers.origin;
-  if (!origin || !ALLOWED_ORIGINS.has(origin)) return false;
+  if (!origin) {
+    const host = String(request.headers.host || "").toLowerCase();
+    return host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
+  }
+  if (!ALLOWED_ORIGINS.has(origin)) return false;
   response.setHeader("Access-Control-Allow-Origin", origin);
   response.setHeader("Vary", "Origin");
   response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -313,9 +317,12 @@ function apiStudio(request, response, body) {
     if (!participant || participant.owner_id !== owner || participant.data.session_id !== data.sessionId) {
       return sendJson(response, 403, { error: "Cette caméra n’appartient pas à la session." });
     }
-    participant.data.last_seen = new Date().toISOString();
-    participant.updated_at = Date.now();
-    persistStore();
+    const now = Date.now();
+    participant.data.last_seen = new Date(now).toISOString();
+    if (now - Number(participant.updated_at || 0) > 10000) {
+      participant.updated_at = now;
+      persistStore();
+    }
     const session = get("Session", String(data.sessionId || ""));
     const signals = records("Signal", (item) => item.session_id === data.sessionId && item.camera_id === participant.id && item.from === "director");
     return sendJson(response, 200, {
