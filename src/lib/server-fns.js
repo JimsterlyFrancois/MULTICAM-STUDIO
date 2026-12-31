@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb, ownerKey } from "@/lib/cloudflare.server";
 import { getCurrentUser } from "@/lib/auth.server";
 import { deviceId } from "@/lib/guest";
-import { localApiBaseUrl } from "@/lib/localHost";
+import { localApiBaseUrl, localApiHeaders } from "@/lib/localHost";
 
 const MAX_CAMERAS = 4;
 
@@ -298,6 +298,7 @@ async function localStudioRequest(operation, data = {}) {
     headers: {
       "Content-Type": "application/json",
       "x-device-id": deviceId(),
+      ...(await localApiHeaders()),
     },
     body: JSON.stringify({ operation, data }),
   });
