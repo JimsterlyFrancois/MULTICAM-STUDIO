@@ -407,13 +407,7 @@ export default function DirectorConsole({ sessionId }) {
             onToggleFullscreen={() => setFullscreen((value) => !value)}
           />
 
-          <CameraRail
-            items={stripItems}
-            activeId={activeId}
-            onSelect={setActiveId}
-            controlStates={controlStates}
-            onCommand={handleRemoteCommand}
-          />
+
 
           <RecordingPanel
             state={recorder.state}
@@ -432,6 +426,13 @@ export default function DirectorConsole({ sessionId }) {
 
         <aside className="space-y-3 xl:sticky xl:top-[76px] xl:self-start">
           <BroadcastPanel session={session} />
+          <CameraRail
+            items={stripItems}
+            activeId={activeId}
+            onSelect={setActiveId}
+            controlStates={controlStates}
+            onCommand={handleRemoteCommand}
+          />
           <LocalCameraCard
             enabled={localEnabled}
             onToggle={() => setLocalEnabled((value) => !value)}
