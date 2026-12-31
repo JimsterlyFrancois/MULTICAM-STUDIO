@@ -151,7 +151,13 @@ function hasValidHostToken(request) {
 
 function isLoopbackRequest(request) {
   const host = String(request.headers.host || "").toLowerCase();
-  return host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
+  const address = String(request.socket?.remoteAddress || "").toLowerCase();
+  const loopbackAddress =
+    address === "127.0.0.1" ||
+    address === "::1" ||
+    address === "::ffff:127.0.0.1";
+  return loopbackAddress &&
+    (host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`);
 }
 
 function applyCors(request, response) {
@@ -161,7 +167,7 @@ function applyCors(request, response) {
   response.setHeader("Access-Control-Allow-Origin", origin);
   response.setHeader("Vary", "Origin");
   response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Device-Id");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Device-Id, X-Host-Token");
   response.setHeader("Access-Control-Max-Age", "600");
   return true;
 }
