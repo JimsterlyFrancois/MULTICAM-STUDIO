@@ -8,7 +8,7 @@ Application de régie multicaméra conçue selon un modèle **offline-first** : 
 - Le PC embarque une interface Electron et un service local pour les sessions, les participants, les commandes de régie et la signalisation WebRTC.
 - Les sessions et métadonnées locales sont conservées dans le dossier privé de l’application et chiffrées avec le stockage sécurisé du système via Electron SafeStorage. Le démarrage échoue si ce chiffrement n'est pas disponible.
 - La clé de jumelage LAN est propre à chaque installation et conservée chiffrée. Elle est affichée sur le PC et doit être gardée confidentielle.
-- Le téléphone Android doit être sur le même réseau Wi-Fi que le PC. Le jumelage actuel se fait avec l’adresse IPv4 privée du PC, la clé privée et le code de session.
+- Le téléphone Android doit être sur le même réseau Wi-Fi que le PC. Le jumelage actuel se fait avec l’adresse IPv4 privée du PC, la clé privée et le code de session. Utiliser un réseau Wi-Fi privé de confiance ; dans le pare-feu Windows, autoriser uniquement les réseaux privés, jamais les réseaux publics.
 - Les flux caméra et microphone ne doivent commencer qu’après autorisation explicite dans Android.
 - Les vidéos enregistrées sont conservées dans la bibliothèque locale IndexedDB du profil de l’application. Cette bibliothèque n’utilise pas actuellement le chiffrement SafeStorage du service local ; protéger l’accès au compte Windows et activer le chiffrement du disque reste donc important.
 - Le mode local ne permet pas de créer un compte MULTICAM STUDIO. Les comptes et les services Cloudflare sont réservés au mode en ligne lorsqu’ils sont activés.
