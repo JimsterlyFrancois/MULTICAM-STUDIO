@@ -37,6 +37,11 @@ function startLocalServer() {
   }
 
   localServer = http.createServer((req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD" }).end("Method not allowed");
+      return;
+    }
+
     let requestPath;
     try {
       requestPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
@@ -68,8 +73,17 @@ function startLocalServer() {
 
     res.writeHead(200, {
       "Content-Type": MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream",
-      "Cache-Control": "no-cache"
+      "Cache-Control": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(self), microphone=(self)",
+      "Cross-Origin-Resource-Policy": "same-origin"
     });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
     fs.createReadStream(filePath).pipe(res);
   });
 
@@ -96,6 +110,22 @@ async function startLocalApp() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
+    }
+  });
+  const trustedOrigin = new URL(appUrl).origin;
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
+    try {
+      if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+  mainWindow.webContents.on("will-redirect", (event, targetUrl) => {
+    try {
+      if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault();
+    } catch {
+      event.preventDefault();
     }
   });
   await mainWindow.loadURL(appUrl);
