@@ -24,11 +24,22 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python for application icons
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install icon generator
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
       - name: Build static web application for offline Windows
         run: npm run desktop:build:offline
+
+      - name: Generate official application icon
+        run: python .github/scripts/generate-app-icons.py
 
       - name: Prepare minimal offline Windows package
         run: npm run desktop:prepare:win

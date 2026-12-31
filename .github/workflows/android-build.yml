@@ -38,6 +38,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Python for application icons
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install icon generator
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
@@ -55,6 +63,9 @@ jobs:
 
       - name: Create native Android project
         run: npx cap add android
+
+      - name: Generate official Android launcher icon
+        run: python .github/scripts/generate-app-icons.py
 
       - name: Configure Android camera and microphone permissions
         run: python .github/scripts/ensure-android-permissions.py

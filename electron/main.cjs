@@ -89,6 +89,7 @@ async function startLocalApp() {
     minWidth: 980,
     minHeight: 640,
     backgroundColor: "#101820",
+    icon: path.join(app.getAppPath(), "icon.ico"),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

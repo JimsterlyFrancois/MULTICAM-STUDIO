@@ -132,6 +132,7 @@
     },
     "files": [
       "main.cjs",
+      "icon.ico",
       "dist/client/**/*"
     ],
     "win": {
@@ -143,14 +144,18 @@
           ]
         }
       ],
-      "artifactName": "MULTICAM-STUDIO-Setup-${version}-${arch}.${ext}"
+      "artifactName": "MULTICAM-STUDIO-Setup-${version}-${arch}.${ext}",
+      "icon": "assets/icons/multicam-studio.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerIcon": "assets/icons/multicam-studio.ico",
+      "uninstallerIcon": "assets/icons/multicam-studio.ico",
+      "installerHeaderIcon": "assets/icons/multicam-studio.ico"
     },
     "electronVersion": "45.8.3",
     "electronLanguages": [
