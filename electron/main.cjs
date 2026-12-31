@@ -93,6 +93,9 @@ function loadStore() {
   if (fs.existsSync(tokenFile)) {
     const decrypted = decryptEnvelope(fs.readFileSync(tokenFile, "utf8")).value;
     hostToken = String(decrypted || "").trim();
+    if (!/^[a-f0-9]{64}$/.test(hostToken)) {
+      throw new Error("La clé de jumelage chiffrée est invalide. Aucune nouvelle clé n’a été créée automatiquement.");
+    }
   } else if (fs.existsSync(legacyTokenFile)) {
     const legacyToken = fs.readFileSync(legacyTokenFile, "utf8").trim();
     if (/^[a-f0-9]{64}$/.test(legacyToken)) {
