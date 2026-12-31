@@ -51,6 +51,7 @@ let mainWindow;
 let store = { records: [] };
 let storeFile = "";
 let hostToken = "";
+let signalRecords = [];
 
 function ensureEncryption() {
   if (!safeStorage.isEncryptionAvailable()) {
@@ -113,7 +114,9 @@ function loadStore() {
       throw new Error("Format du stockage local invalide.");
     }
     store = parsed;
-    if (decrypted.legacy) persistStore();
+    const legacySignals = store.records.filter((record) => record.entity === "Signal").length;
+    if (legacySignals) store.records = store.records.filter((record) => record.entity !== "Signal");
+    if (decrypted.legacy || legacySignals) persistStore();
   } catch (error) {
     if (error.message?.includes("chiffrement sécurisé")) throw error;
     const recovery = `${storeFile}.corrupt-${Date.now()}`;
@@ -355,7 +358,14 @@ function apiStudio(request, response, body) {
   const owner = ownerFor(request);
   const records = (entity, predicate = () => true) => findRecords(entity, predicate).map(publicRecord);
   const get = (entity, id) => store.records.find((item) => item.entity === entity && item.id === id);
-  const saveSignal = (payload) => createRecord("Signal", owner, payload);
+  const saveSignal = (payload) => {
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    const data = { ...(payload && typeof payload === "object" ? payload : {}), id, created_date: new Date(now).toISOString() };
+    const record = { id, entity: "Signal", owner_id: owner, data, created_at: now, updated_at: now };
+    signalRecords.push(record);
+    return publicRecord(record);
+  };
 
   if (operation === "lookupSession") {
     const code = String(data.code || "").trim().toUpperCase();
@@ -392,10 +402,12 @@ function apiStudio(request, response, body) {
     }
     const cutoff = Date.now() - 180000;
     const participants = records("CameraParticipant", (item) => item.session_id === sessionRecord.id);
-    const signals = records("Signal", (item) => item.session_id === sessionRecord.id && item.from === "camera");
-    const previousLength = store.records.length;
-    store.records = store.records.filter((record) => !(record.entity === "Signal" && record.data.session_id === sessionRecord.id && record.created_at < cutoff));
-    if (store.records.length !== previousLength) persistStore();
+    signalRecords = signalRecords.filter((record) =>
+      record.data.session_id !== sessionRecord.id || record.created_at >= cutoff
+    );
+    const signals = signalRecords
+      .filter((record) => record.data.session_id === sessionRecord.id && record.data.from === "camera")
+      .map(publicRecord);
     return sendJson(response, 200, { session: sessionView(publicRecord(sessionRecord)), participants, signals: signals.map(signalView) });
   }
 
@@ -411,7 +423,14 @@ function apiStudio(request, response, body) {
       persistStore();
     }
     const session = get("Session", String(data.sessionId || ""));
-    const signals = records("Signal", (item) => item.session_id === data.sessionId && item.camera_id === participant.id && item.from === "director");
+    const signals = signalRecords
+      .filter((record) =>
+        record.data.session_id === data.sessionId &&
+        record.data.camera_id === participant.id &&
+        record.data.from === "director" &&
+        record.created_at >= Date.now() - 180000
+      )
+      .map(publicRecord);
     return sendJson(response, 200, {
       session: session ? {
         id: session.id,
