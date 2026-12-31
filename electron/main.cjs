@@ -83,14 +83,26 @@ function loadStore() {
 
   storeFile = path.join(directory, "multicam-local-data.json");
   const tokenFile = path.join(directory, "multicam-lan-token.dat");
+  const legacyTokenFile = path.join(directory, "multicam-lan-token.txt");
 
   if (fs.existsSync(tokenFile)) {
     const decrypted = decryptEnvelope(fs.readFileSync(tokenFile, "utf8")).value;
     hostToken = String(decrypted || "").trim();
+  } else if (fs.existsSync(legacyTokenFile)) {
+    const legacyToken = fs.readFileSync(legacyTokenFile, "utf8").trim();
+    if (/^[a-f0-9]{64}$/.test(legacyToken)) {
+      hostToken = legacyToken;
+    } else {
+      throw new Error("L’ancienne clé de liaison locale est illisible ; aucune clé n’a été remplacée.");
+    }
   }
+
   if (!/^[a-f0-9]{64}$/.test(hostToken)) {
     hostToken = crypto.randomBytes(32).toString("hex");
+  }
+  if (!fs.existsSync(tokenFile)) {
     fs.writeFileSync(tokenFile, encryptedEnvelope(hostToken), { encoding: "utf8", mode: 0o600 });
+    if (fs.existsSync(legacyTokenFile)) fs.renameSync(legacyTokenFile, `${legacyTokenFile}.migrated`);
   }
 
   if (!fs.existsSync(storeFile)) return;
