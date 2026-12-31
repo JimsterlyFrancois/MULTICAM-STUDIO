@@ -9,6 +9,10 @@ const APP_HOST = "127.0.0.1";
 const BIND_HOST = "0.0.0.0";
 const PORT = 43117;
 const MAX_JSON_BYTES = 1024 * 1024;
+const MAX_LOCAL_RECORDS = 20000;
+const MAX_LOCAL_STORE_BYTES = 32 * 1024 * 1024;
+const MAX_LOCAL_RECORD_BYTES = 256 * 1024;
+const MAX_SIGNAL_RECORDS = 10000;
 const ALLOWED_ENTITIES = new Set([
   "Session",
   "CameraParticipant",
@@ -127,8 +131,12 @@ function loadStore() {
 
 function persistStore() {
   ensureEncryption();
+  const serialized = JSON.stringify(store);
+  if (Buffer.byteLength(serialized, "utf8") > MAX_LOCAL_STORE_BYTES) {
+    throw Object.assign(new Error("La limite de stockage des métadonnées locales est atteinte. Exportez ou supprimez des sessions anciennes."), { status: 507 });
+  }
   const temporary = `${storeFile}.tmp`;
-  fs.writeFileSync(temporary, encryptedEnvelope(JSON.stringify(store)), { encoding: "utf8", mode: 0o600 });
+  fs.writeFileSync(temporary, encryptedEnvelope(serialized), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(temporary, storeFile);
 }
 
@@ -170,15 +178,41 @@ function createRecord(entity, owner, data) {
   const id = crypto.randomUUID();
   const recordData = { ...(data && typeof data === "object" ? data : {}), id, created_date: new Date(now).toISOString() };
   const record = { id, entity, owner_id: owner, data: recordData, created_at: now, updated_at: now };
+  if (Buffer.byteLength(JSON.stringify(record), "utf8") > MAX_LOCAL_RECORD_BYTES) {
+    throw Object.assign(new Error("Cet enregistrement local est trop volumineux."), { status: 413 });
+  }
+  if (store.records.length >= MAX_LOCAL_RECORDS) {
+    throw Object.assign(new Error("La limite d’enregistrements locaux est atteinte. Supprimez des sessions anciennes."), { status: 507 });
+  }
+  if (Buffer.byteLength(JSON.stringify({ records: [...store.records, record] }), "utf8") > MAX_LOCAL_STORE_BYTES) {
+    throw Object.assign(new Error("La limite de stockage des métadonnées locales est atteinte. Exportez ou supprimez des sessions anciennes."), { status: 507 });
+  }
   store.records.push(record);
   persistStore();
   return publicRecord(record);
 }
 
 function updateRecord(record, changes) {
-  record.data = { ...record.data, ...(changes && typeof changes === "object" ? changes : {}), updated_date: new Date().toISOString() };
-  record.updated_at = Date.now();
-  persistStore();
+  const previousData = record.data;
+  const previousUpdatedAt = record.updated_at;
+  const nextData = { ...record.data, ...(changes && typeof changes === "object" ? changes : {}), updated_date: new Date().toISOString() };
+  const candidate = { ...record, data: nextData, updated_at: Date.now() };
+  if (Buffer.byteLength(JSON.stringify(candidate), "utf8") > MAX_LOCAL_RECORD_BYTES) {
+    throw Object.assign(new Error("Cet enregistrement local est trop volumineux."), { status: 413 });
+  }
+  const nextRecords = store.records.map((item) => item === record ? candidate : item);
+  if (Buffer.byteLength(JSON.stringify({ records: nextRecords }), "utf8") > MAX_LOCAL_STORE_BYTES) {
+    throw Object.assign(new Error("La limite de stockage des métadonnées locales est atteinte."), { status: 507 });
+  }
+  record.data = nextData;
+  record.updated_at = candidate.updated_at;
+  try {
+    persistStore();
+  } catch (error) {
+    record.data = previousData;
+    record.updated_at = previousUpdatedAt;
+    throw error;
+  }
   return publicRecord(record);
 }
 
@@ -363,7 +397,11 @@ function apiStudio(request, response, body) {
     const id = crypto.randomUUID();
     const data = { ...(payload && typeof payload === "object" ? payload : {}), id, created_date: new Date(now).toISOString() };
     const record = { id, entity: "Signal", owner_id: owner, data, created_at: now, updated_at: now };
+    signalRecords = signalRecords.filter((item) => item.created_at >= now - 180000);
     signalRecords.push(record);
+    if (signalRecords.length > MAX_SIGNAL_RECORDS) {
+      signalRecords = signalRecords.slice(-MAX_SIGNAL_RECORDS);
+    }
     return publicRecord(record);
   };
 
