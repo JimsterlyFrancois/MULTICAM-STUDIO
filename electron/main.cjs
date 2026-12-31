@@ -50,11 +50,20 @@ let localServer;
 let mainWindow;
 let store = { records: [] };
 let storeFile = "";
+let hostToken = "";
 
 function loadStore() {
   const directory = app.getPath("userData");
   fs.mkdirSync(directory, { recursive: true });
   storeFile = path.join(directory, "multicam-local-data.json");
+  const tokenFile = path.join(directory, "multicam-lan-token.txt");
+  if (fs.existsSync(tokenFile)) {
+    hostToken = fs.readFileSync(tokenFile, "utf8").trim();
+  }
+  if (!/^[a-f0-9]{64}$/.test(hostToken)) {
+    hostToken = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(tokenFile, hostToken, { encoding: "utf8", mode: 0o600 });
+  }
   if (!fs.existsSync(storeFile)) return;
   try {
     const parsed = JSON.parse(fs.readFileSync(storeFile, "utf8"));
@@ -132,12 +141,22 @@ function sendJson(response, status, data, extraHeaders = {}) {
   response.end(JSON.stringify(data));
 }
 
+function hasValidHostToken(request) {
+  const supplied = String(request.headers["x-host-token"] || "");
+  if (!/^[a-f0-9]{64}$/.test(supplied) || !hostToken) return false;
+  const expectedBytes = Buffer.from(hostToken, "hex");
+  const suppliedBytes = Buffer.from(supplied, "hex");
+  return expectedBytes.length === suppliedBytes.length && crypto.timingSafeEqual(expectedBytes, suppliedBytes);
+}
+
+function isLoopbackRequest(request) {
+  const host = String(request.headers.host || "").toLowerCase();
+  return host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
+}
+
 function applyCors(request, response) {
   const origin = request.headers.origin;
-  if (!origin) {
-    const host = String(request.headers.host || "").toLowerCase();
-    return host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
-  }
+  if (!origin) return isLoopbackRequest(request);
   if (!ALLOWED_ORIGINS.has(origin)) return false;
   response.setHeader("Access-Control-Allow-Origin", origin);
   response.setHeader("Vary", "Origin");
@@ -239,6 +258,7 @@ function apiData(request, response, body) {
   }
 
   if (["get", "update", "delete"].includes(operation)) {
+    if (entity === "AppRelease" && operation !== "get") return sendJson(response, 403, { error: "Modification réservée à l’administrateur." });
     const record = store.records.find((item) => item.entity === entity && item.id === String(body.id) && (isPublicRelease || item.owner_id === owner));
     if (!record) return sendJson(response, 404, { error: "Enregistrement introuvable." });
     if (operation === "get") return sendJson(response, 200, publicRecord(record));
@@ -380,14 +400,15 @@ function privateLanAddresses() {
 }
 
 async function handleApi(request, response, pathname) {
+  if (pathname === "/api/host" && request.method === "GET" && isLoopbackRequest(request) && !request.headers.origin) {
+    return sendJson(response, 200, { port: PORT, addresses: privateLanAddresses(), token: hostToken });
+  }
   if (!applyCors(request, response)) return sendJson(response, 403, { error: "Origine refusée." });
   if (request.method === "OPTIONS") {
     response.writeHead(204);
     return response.end();
   }
-  if (pathname === "/api/host" && request.method === "GET") {
-    return sendJson(response, 200, { port: PORT, addresses: privateLanAddresses() });
-  }
+  if (pathname === "/api/host") return sendJson(response, 403, { error: "Adresse de liaison accessible uniquement depuis le PC." });
   if (pathname === "/api/auth" && request.method === "GET") {
     return sendJson(response, 401, { error: "Aucun compte n’est requis pour le mode local." });
   }
@@ -398,12 +419,15 @@ async function handleApi(request, response, pathname) {
     return sendJson(response, 403, { error: "Les comptes en ligne ne sont pas activés dans le mode local." });
   }
   if (pathname === "/api/data" && request.method === "POST") {
+    if (!hasValidHostToken(request)) return sendJson(response, 401, { error: "Clé locale invalide ou absente." });
     return apiData(request, response, await readJson(request));
   }
   if (pathname === "/api/studio" && request.method === "POST") {
+    if (!hasValidHostToken(request)) return sendJson(response, 401, { error: "Clé locale invalide ou absente." });
     return apiStudio(request, response, await readJson(request));
   }
   if (pathname === "/api/files") {
+    if (!hasValidHostToken(request)) return sendJson(response, 401, { error: "Clé locale invalide ou absente." });
     return sendJson(response, 503, { error: "Le stockage cloud est désactivé en mode hors ligne. Les vidéos restent dans la bibliothèque locale." });
   }
   return sendJson(response, 404, { error: "Route locale introuvable." });
