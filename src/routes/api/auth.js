@@ -4,6 +4,7 @@ import { getDb } from "@/lib/cloudflare.server";
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers});
 const tokenFrom=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("mc_session="))?.slice(11)||null;
 async function handle(request){const action=new URL(request.url).searchParams.get("action")||"me",headers=new Headers();try{
+ if(request.method==="POST"){const origin=request.headers.get("Origin");if(!origin||new URL(origin).origin!==new URL(request.url).origin)return reply({error:"Requête inter-origines refusée."},403);const size=Number(request.headers.get("Content-Length")||0);if(size>64*1024)return reply({error:"Requête trop volumineuse."},413);}
  if(request.method==="GET"&&action==="me"){const user=await getCurrentUser(request);return reply(user||{error:"Non connecté."},user?200:401);}
  const body=await request.json().catch(()=>({})),db=getDb();
  if(action==="register"){const user=await createUser(body.email,body.password);await createLoginSession(user,headers);return reply({user},201,headers);}
