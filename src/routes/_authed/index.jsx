@@ -144,7 +144,7 @@ function HomePage() {
         </div>
         <span className="flex items-center gap-2 rounded-full border border-border/80 px-3 py-1.5 text-[11px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          5 caméras max.
+          4 caméras mobiles max.
         </span>
       </div>
 
@@ -225,7 +225,7 @@ function HomePage() {
           icon={Radio}
           label="Sessions actives"
           value={String(stats.active)}
-          hint="sur 5 appareils max."
+          hint="4 sources mobiles max."
         />
         <Stat icon={Film} label="Productions" value={String(stats.productions)} hint="enregistrées" />
         <Stat
