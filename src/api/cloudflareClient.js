@@ -44,7 +44,7 @@ const auth = {
   setToken: () => {},
   register: async () => { if (localApiBaseUrl() || isAndroidApp()) throw localAuthDisabled(); return request("/api/auth?action=register", { method: "POST", body: "{}" }); },
   loginViaEmailPassword: async () => { if (localApiBaseUrl() || isAndroidApp()) throw localAuthDisabled(); return request("/api/auth?action=login", { method: "POST", body: "{}" }); },
-  logout: () => (localApiBaseUrl() ? Promise.resolve({ ok: true }) : request("/api/auth?action=logout", { method: "POST", body: "{}" })),
+  logout: () => (localApiBaseUrl() || isAndroidApp() ? Promise.resolve({ ok: true }) : request("/api/auth?action=logout", { method: "POST", body: "{}" })),
   redirectToLogin: (url) => { location.href = "/login?returnTo=" + encodeURIComponent(url || "/"); },
   resetPasswordRequest: async () => { if (localApiBaseUrl() || isAndroidApp()) throw localAuthDisabled(); return request("/api/auth?action=reset-request", { method: "POST", body: "{}" }); },
   resetPassword: async () => { if (localApiBaseUrl() || isAndroidApp()) throw localAuthDisabled(); return request("/api/auth?action=reset", { method: "POST", body: "{}" }); },
