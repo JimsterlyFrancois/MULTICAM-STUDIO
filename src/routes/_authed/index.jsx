@@ -11,6 +11,7 @@ import { deviceId, rememberedSessions } from "@/lib/guest";
 import { readDeviceMode, saveDeviceMode } from "@/lib/deviceMode";
 import DeviceModePicker from "@/components/auth/DeviceModePicker";
 import { isAndroidApp } from "@/lib/nativeApp";
+import { saveLocalHostToken } from "@/lib/localHost";
 
 export const Route = createFileRoute("/_authed/")({
   component: HomePage,
@@ -41,6 +42,7 @@ function HomePage() {
   const [stats, setStats] = useState({ active: 0, productions: 0, size: 0, shots: 0 });
   const [storage, setStorage] = useState(null);
   const [hostAddresses, setHostAddresses] = useState([]);
+  const [hostToken, setHostToken] = useState("");
 
   const firstName = (user?.full_name || "").split(" ")[0];
 
@@ -64,7 +66,11 @@ function HomePage() {
     fetch("/api/host")
       .then((response) => response.ok ? response.json() : null)
       .then((result) => {
-        if (active) setHostAddresses(Array.isArray(result?.addresses) ? result.addresses : []);
+        if (active) {
+          setHostAddresses(Array.isArray(result?.addresses) ? result.addresses : []);
+          setHostToken(result?.token || "");
+          saveLocalHostToken(result?.token || "");
+        }
       })
       .catch(() => {});
     return () => { active = false; };
@@ -195,6 +201,22 @@ function HomePage() {
               </button>
             ))}
           </div>
+          {hostToken && (
+            <div className="mt-2 rounded-lg border border-border/70 p-3">
+              <p className="label-xs">Clé privée de liaison Android</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{hostToken}</p>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(hostToken)}
+                className="mt-2 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium hover:bg-accent"
+              >
+                Copier la clé privée
+              </button>
+              <p className="mt-2 text-[10px] text-muted-foreground">
+                Gardez cette clé confidentielle. Elle autorise uniquement vos appareils à accéder au service local.
+              </p>
+            </div>
+          )}
         </section>
       )}
 
