@@ -40,6 +40,7 @@ function HomePage() {
   const [productions, setProductions] = useState([]);
   const [stats, setStats] = useState({ active: 0, productions: 0, size: 0, shots: 0 });
   const [storage, setStorage] = useState(null);
+  const [hostAddresses, setHostAddresses] = useState([]);
 
   const firstName = (user?.full_name || "").split(" ")[0];
 
@@ -56,6 +57,18 @@ function HomePage() {
     setMode(next);
     if (next === "camera") navigate({ to: "/camera" });
   };
+
+  useEffect(() => {
+    if (androidApp || window.location.port !== "43117") return undefined;
+    let active = true;
+    fetch("/api/host")
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        if (active) setHostAddresses(Array.isArray(result?.addresses) ? result.addresses : []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [androidApp]);
 
   useEffect(() => {
     if (androidApp) return undefined;
@@ -160,6 +173,30 @@ function HomePage() {
           </div>
         </div>
       </section>
+
+      {hostAddresses.length > 0 && (
+        <section className="panel space-y-2 p-4">
+          <div>
+            <p className="label-xs">Connexion des téléphones · réseau local</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Connectez les appareils au même Wi-Fi, puis saisissez l’une de ces adresses dans l’application Android.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hostAddresses.map((address) => (
+              <button
+                key={address}
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(`http://${address}:43117`)}
+                className="rounded-lg border border-border px-3 py-2 font-mono text-xs hover:bg-accent"
+                title="Copier l’adresse"
+              >
+                http://{address}:43117
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
