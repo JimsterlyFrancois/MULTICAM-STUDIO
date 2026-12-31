@@ -8,7 +8,7 @@ import { useLocalCamera } from "@/hooks/useLocalCamera";
 import { useRemoteCameras } from "@/hooks/useRemoteCameras";
 import { useStudioRecorder } from "@/hooks/useStudioRecorder";
 import { drawCover } from "@/lib/studioRecorder";
-import { saveLocalVideo, storageEstimate } from "@/lib/offlineLibrary";
+import { deleteLocalVideo, saveLocalVideo, storageEstimate } from "@/lib/offlineLibrary";
 import { effectiveConnectionState } from "@/lib/studio";
 import { deviceId } from "@/lib/guest";
 import ProgramMonitor from "@/components/studio/ProgramMonitor";
@@ -277,10 +277,18 @@ export default function DirectorConsole({ sessionId }) {
         shot_log: JSON.stringify(shotsRef.current),
       });
       const storedLocally = await saveLocalVideo(production.id, result.blob);
-      if (storedLocally) {
-        cloudflare.entities.Production.update(production.id, { offline_ready: true }).catch(() => {});
+      if (!storedLocally) {
+        await cloudflare.entities.Production.delete(production.id).catch(() => {});
+        throw new Error("La vidéo n’a pas pu être écrite dans la bibliothèque locale. Vérifiez l’espace disponible.");
       }
-      toast.success("Production enregistrée dans la bibliothèque.");
+      try {
+        await cloudflare.entities.Production.update(production.id, { offline_ready: true });
+      } catch (metadataError) {
+        await deleteLocalVideo(production.id);
+        await cloudflare.entities.Production.delete(production.id).catch(() => {});
+        throw metadataError;
+      }
+      toast.success("Production enregistrée dans la bibliothèque locale.");
     } catch {
       toast.error("La production n'a pas pu être sauvegardée.");
     } finally {
