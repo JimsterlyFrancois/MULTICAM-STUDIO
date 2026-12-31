@@ -1,31 +1,38 @@
 # Avis de sécurité — MULTICAM STUDIO pour Windows
 
-**Statut : RETIRÉ — NE PAS INSTALLER NI DISTRIBUER**
+**Statut : NON APPROUVÉ POUR INSTALLATION OU DISTRIBUTION PUBLIQUE**
 
-Au 31 décembre 2026, aucun installateur Windows de ce dépôt n'est approuvé pour une utilisation publique.
-
-Les artefacts Windows produits par les exécutions GitHub Actions antérieures à l'activation du contrôle de sécurité doivent être considérés comme non fiables, notamment :
+Au 31 décembre 2026, aucun installateur Windows signé et validé n’est encore disponible. Les anciens artefacts restent retirés et ne doivent pas être utilisés :
 
 - Run 52995899663 — commit 633ab3c — artefact 18341729687
 - Run 52995746398 — commit 70040dd — artefact 18343510288
 - Run 52995562480 — commit 67c5f1e — artefact 18342163316
 - Run 52995263915 — commit e96b6c9 — artefact 18342711175
 
-L'examen statique de l'installateur du run 52995899663 a confirmé qu'il s'agit d'un installateur NSIS non signé numériquement (absence de table de certificat Authenticode). Ce constat ne prouve pas la présence d'un logiciel malveillant, mais ne permet pas non plus de certifier le fichier. Aucun verdict antivirus indépendant complet n'a été obtenu.
+L’installateur du run 52995899663 avait une signature Authenticode absente. Cela ne prouve pas une infection, mais ne permet pas de certifier son origine ni son intégrité. Aucun verdict antivirus complet indépendant n’a été établi pour cet ancien fichier.
 
-Autres blocages identifiés dans le projet au moment de cette revue :
+## Mesures maintenant présentes sur migration/cloudflare-native
 
-- aucun `package-lock.json` n'était présent ; les dépendances n'étaient donc pas verrouillées pour des builds reproductibles ;
-- la version Windows embarquait les fichiers statiques de l'interface, mais pas le serveur API/D1 nécessaire aux sessions et à la persistance ;
-- la route d'envoi de fichiers cloud acceptait auparavant des téléversements sans compte authentifié.
+- Le paquet Windows embarque un service local pour les sessions, les participants, les données de production et la signalisation WebRTC. Il n’utilise plus une simple interface statique comme unique couche applicative.
+- Les métadonnées locales et la clé de jumelage sont protégées avec Electron SafeStorage ; le lancement est refusé lorsque le stockage sécurisé n’est pas disponible.
+- Le service local est limité à l’interface sur localhost et à une API LAN protégée par une clé secrète aléatoire propre à l’installation.
+- Les téléphones Android peuvent saisir l’adresse IPv4 privée du PC et la clé de jumelage. Les appareils doivent partager le même réseau local. Le jumelage QR n’est pas encore implémenté.
+- Les vidéos sont stockées dans la bibliothèque IndexedDB du profil local ; elles ne sont pas encore chiffrées par SafeStorage. Il faut protéger le compte Windows et activer le chiffrement du disque pour limiter l’accès aux fichiers du profil.
+- Les routes locales n’activent pas le stockage cloud ; les données cloud restent une option distincte.
+- Les dépendances sont verrouillées dans package-lock.json ; l’audit des dépendances est exécuté dans les workflows.
+- Le workflow Windows de validation construit un paquet de test, lance Microsoft Defender et supprime le paquet sans publier d’artefact.
+- Le workflow Windows de publication reste soumis à une approbation explicite, à l’audit, à Defender et à une signature Authenticode valide.
 
-Mesures appliquées au dépôt :
+## Limites qui empêchent encore la distribution comme version finale
 
-- génération Windows automatique désactivée ;
-- publication soumise à une approbation explicite ;
-- les futures publications exigent un fichier de verrouillage, un audit des dépendances, un scan Microsoft Defender et une signature Authenticode valide ;
-- les routes API de données et d'authentification rejettent les requêtes inter-origines ;
-- les téléversements cloud sont réservés aux comptes authentifiés et aux fichiers MP4/WebM de 1 Go maximum ;
-- le serveur local Electron n'accepte plus que GET/HEAD et les navigations externes de la fenêtre sont bloquées.
+- La connexion vidéo et audio WebRTC doit être testée sur de vrais appareils Windows et Android, sur le même Wi-Fi et avec plusieurs caméras.
+- Le comportement de la caméra, du microphone, de l’enregistrement, de la lecture et de l’export doit être testé en conditions réelles.
+- Le jumelage QR et le mode modérateur ne sont pas terminés.
+- Le panneau RTMP actuel enregistre une URL et une clé, mais ne publie pas de flux. L’encodeur et les intégrations de diffusion YouTube/Facebook ne sont pas encore fournis.
+- Aucune diffusion en direct distante n’a été validée.
+- Un certificat Authenticode de confiance doit être configuré comme secrets GitHub Actions : WINDOWS_CERTIFICATE_BASE64 et WINDOWS_CERTIFICATE_PASSWORD. Ne jamais placer un certificat PFX, une clé privée ou son mot de passe dans le dépôt ou une conversation.
+- Les changements actuels restent sur la branche migration/cloudflare-native ; ils ne sont pas fusionnés dans main.
 
-**Ne pas réutiliser un artefact Windows existant.** Une nouvelle version ne pourra être approuvée qu'après correction de l'architecture locale, tests sur une machine Windows isolée, analyse antivirus et signature numérique vérifiable.
+## Conclusion
+
+Les contrôles et l’architecture locale ont été renforcés, mais cette branche n’est pas une version finale approuvée. Ne pas installer ni redistribuer les anciens fichiers EXE. La publication ne doit être activée qu’après les validations matérielles, la correction des fonctions restantes et une signature numérique vérifiable.
