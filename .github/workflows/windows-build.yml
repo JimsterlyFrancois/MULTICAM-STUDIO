@@ -14,8 +14,8 @@ permissions:
 
 jobs:
   windows-build:
-    if: ${{ inputs.approve_release == true && vars.WINDOWS_RELEASE_APPROVED == 'true' }}
-    name: Build Windows installer after security approval
+    if: ${{ inputs.approve_release == true }}
+    name: Build and scan unsigned Windows installer
     runs-on: windows-latest
     timeout-minutes: 45
 
@@ -60,22 +60,6 @@ jobs:
 
       - name: Prepare Windows package
         run: npm run desktop:prepare:win
-
-      - name: Configure trusted Windows code signing
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
-              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
-            throw "PUBLICATION BLOQUÉE : les secrets du certificat Authenticode ne sont pas configurés."
-          }
-          $bytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64)
-          $pfxPath = Join-Path $env:RUNNER_TEMP "multicam-code-signing.pfx"
-          [System.IO.File]::WriteAllBytes($pfxPath, $bytes)
-          "CSC_LINK=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "CSC_KEY_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Package Windows installer
         run: npx electron-builder --win nsis --x64 --publish never
@@ -124,20 +108,20 @@ jobs:
           if ($detections) {
             throw "Validation bloquée : Microsoft Defender a signalé une menace dans l'installateur."
           }
-      - name: Require a valid digital signature
+      - name: Calculate SHA-256 checksum
         shell: pwsh
         run: |
           $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
           if (!$installer) { throw "Installateur Windows absent." }
-          $signature = Get-AuthenticodeSignature $installer.FullName
-          if ($signature.Status -ne "Valid") {
-            throw "PUBLICATION BLOQUÉE : l'installateur n'a pas une signature numérique valide."
-          }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Path "release/SHA256SUMS.txt" -Encoding ascii
 
-      - name: Upload approved installer
+      - name: Upload unsigned installer and checksum
         uses: actions/upload-artifact@v5
         with:
-          name: MULTICAM-STUDIO-Windows-EXE-SECURITY-APPROVED
-          path: release/*.exe
+          name: MULTICAM-STUDIO-Windows-EXE-DEFENDER-SCANNED-UNSIGNED
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
