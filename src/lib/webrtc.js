@@ -1,5 +1,5 @@
-// Les téléphones et le PC partagent un réseau local. La signalisation cloud reste utilisée
-// dans cette étape ; le canal de données WebRTC transporte les commandes de régie vers les téléphones.
+// Les téléphones et le PC partagent le réseau local. En mode installé, les signaux WebRTC
+// passent par le service LAN embarqué ; le serveur cloud reste réservé au mode en ligne.
 import { postSignal as postSignalFn } from "@/lib/server-fns";
 import { deviceId } from "@/lib/guest";
 
