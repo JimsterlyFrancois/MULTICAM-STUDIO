@@ -1,51 +1,88 @@
 const { app, BrowserWindow, dialog } = require("electron");
-const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 
 const HOST = "127.0.0.1";
-const PORT = 4173;
-let serverProcess;
+let localServer;
 let mainWindow;
 
-function waitForServer(url, timeoutMs = 90000) {
-  const started = Date.now();
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm"
+};
+
+function startLocalServer() {
+  const webRoot = path.join(app.getAppPath(), "dist", "client");
+  const indexFile = path.join(webRoot, "index.html");
+
+  if (!fs.existsSync(indexFile)) {
+    throw new Error("Les fichiers de l’application sont absents. Réinstallez MULTICAM STUDIO avec la dernière version.");
+  }
+
+  localServer = http.createServer((req, res) => {
+    let requestPath;
+    try {
+      requestPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    } catch {
+      res.writeHead(400).end("Bad request");
+      return;
+    }
+
+    const relativePath = requestPath.replace(/^\/+/, "");
+    let filePath = path.resolve(webRoot, relativePath || "index.html");
+
+    if (filePath !== webRoot && !filePath.startsWith(webRoot + path.sep)) {
+      res.writeHead(403).end("Forbidden");
+      return;
+    }
+
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(filePath, "index.html");
+    }
+
+    // Client-side routes fall back to the app entry point; missing assets remain 404.
+    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+      if (path.extname(requestPath)) {
+        res.writeHead(404).end("Not found");
+        return;
+      }
+      filePath = indexFile;
+    }
+
+    res.writeHead(200, {
+      "Content-Type": MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-cache"
+    });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
   return new Promise((resolve, reject) => {
-    const probe = () => {
-      const req = http.get(url, (res) => {
-        res.resume();
-        if (res.statusCode && res.statusCode < 500) return resolve();
-        retry();
-      });
-      req.setTimeout(1500, () => req.destroy());
-      req.on("error", retry);
-    };
-    const retry = () => {
-      if (serverProcess && serverProcess.exitCode !== null) {
-        return reject(new Error("Le serveur local s'est arrêté avant le démarrage."));
-      }
-      if (Date.now() - started > timeoutMs) {
-        return reject(new Error("Le serveur local n'a pas démarré dans le délai prévu."));
-      }
-      setTimeout(probe, 500);
-    };
-    probe();
+    localServer.once("error", reject);
+    localServer.listen(0, HOST, () => {
+      localServer.removeListener("error", reject);
+      const address = localServer.address();
+      resolve(`http://${HOST}:${address.port}`);
+    });
   });
 }
 
 async function startLocalApp() {
-  const appRoot = app.getAppPath();
-  const viteCli = path.join(appRoot, "node_modules", "vite", "bin", "vite.js");
-  serverProcess = spawn(process.execPath, [
-    viteCli, "preview", "--host", HOST, "--port", String(PORT), "--strictPort"
-  ], {
-    cwd: appRoot,
-    windowsHide: true,
-    stdio: "ignore",
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production" }
-  });
-
-  await waitForServer(`http://${HOST}:${PORT}`);
+  const appUrl = await startLocalServer();
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -59,7 +96,7 @@ async function startLocalApp() {
       sandbox: true
     }
   });
-  await mainWindow.loadURL(`http://${HOST}:${PORT}`);
+  await mainWindow.loadURL(appUrl);
 }
 
 app.whenReady().then(async () => {
@@ -73,5 +110,5 @@ app.whenReady().then(async () => {
 
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
-  if (serverProcess && !serverProcess.killed) serverProcess.kill();
+  if (localServer) localServer.close();
 });
