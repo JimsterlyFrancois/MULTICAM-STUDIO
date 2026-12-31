@@ -14,8 +14,6 @@ permissions:
 
 jobs:
   windows-build:
-    # A repository variable must also be explicitly enabled by an owner.
-    # This keeps ordinary pushes and unreviewed manual runs from producing installers.
     if: ${{ inputs.approve_release == true && vars.WINDOWS_RELEASE_APPROVED == 'true' }}
     name: Build Windows installer after security approval
     runs-on: windows-latest
@@ -23,10 +21,10 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Use Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
@@ -47,7 +45,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Set up Python for application icons
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -137,7 +135,7 @@ jobs:
           }
 
       - name: Upload approved installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: MULTICAM-STUDIO-Windows-EXE-SECURITY-APPROVED
           path: release/*.exe
