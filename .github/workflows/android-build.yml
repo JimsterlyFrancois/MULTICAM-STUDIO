@@ -45,7 +45,13 @@ jobs:
         run: BUILD_ANDROID=1 npm run build
 
       - name: Verify offline web entry point
-        run: test -s .output/public/index.html
+        run: |
+          test -s dist/client/index.html || {
+            echo "Expected dist/client/index.html was not generated."
+            echo "Generated HTML files:"
+            find dist -maxdepth 4 -type f -name '*.html' -print || true
+            exit 1
+          }
 
       - name: Create native Android project
         run: npx cap add android
