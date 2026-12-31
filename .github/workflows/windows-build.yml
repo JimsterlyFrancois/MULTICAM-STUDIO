@@ -27,8 +27,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build web application
-        run: npm run build
+      - name: Build static web application for offline Windows
+        run: npm run desktop:build:offline
 
       - name: Prepare minimal offline Windows package
         run: npm run desktop:prepare:win

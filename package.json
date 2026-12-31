@@ -11,8 +11,9 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "desktop:pack:win": "npm run build && npm run desktop:prepare:win && electron-builder --win nsis --x64 --publish never",
-    "desktop:prepare:win": "node scripts/prepare-windows-package.mjs"
+    "desktop:pack:win": "npm run desktop:build:offline && npm run desktop:prepare:win && electron-builder --win nsis --x64 --publish never",
+    "desktop:prepare:win": "node scripts/prepare-windows-package.mjs",
+    "desktop:build:offline": "node scripts/build-offline-windows.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.54.6",
