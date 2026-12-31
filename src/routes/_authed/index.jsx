@@ -64,7 +64,7 @@ function HomePage() {
       try {
         const device = deviceId();
         const [sessionResult, productionPage] = await Promise.all([
-          mySessions({ data: { ids: rememberedSessions(), limit: 20 } }),
+          mySessions({ data: { ids: rememberedSessions(), limit: 20, deviceId: device } }),
           cloudflare.entities.Production.filter(
             { device_id: device },
             { sort: "-recorded_at", limit: 4 },

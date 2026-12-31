@@ -4,7 +4,7 @@ import { ArrowRight, Loader2, Plus, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { mySessions } from "@/lib/server-fns";
 import { createSession } from "@/lib/studio";
-import { rememberedSessions } from "@/lib/guest";
+import { deviceId, rememberedSessions } from "@/lib/guest";
 import { formatDate, sessionStatusMeta } from "@/lib/format";
 import JoinCode from "@/components/studio/JoinCode";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ function SessionsPage() {
 
   const load = async () => {
     try {
-      const result = await mySessions({ data: { ids: rememberedSessions(), limit: 20 } });
+      const result = await mySessions({ data: { ids: rememberedSessions(), limit: 20, deviceId: deviceId() } });
       setSessions(result?.sessions || []);
     } catch {
       setSessions([]);
@@ -64,8 +64,8 @@ function SessionsPage() {
       setOpen(false);
       setTitle("");
       navigate({ to: "/studio/$sessionId", params: { sessionId: session.id } });
-    } catch {
-      setError("La session n'a pas pu être créée.");
+    } catch (createError) {
+      setError(createError?.message || "La session n'a pas pu être créée.");
     } finally {
       setCreating(false);
     }

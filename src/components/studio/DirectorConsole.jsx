@@ -12,7 +12,6 @@ import { saveLocalVideo, storageEstimate } from "@/lib/offlineLibrary";
 import { effectiveConnectionState } from "@/lib/studio";
 import { deviceId } from "@/lib/guest";
 import ProgramMonitor from "@/components/studio/ProgramMonitor";
-import SourceStrip from "@/components/studio/SourceStrip";
 import RecordingPanel from "@/components/studio/RecordingPanel";
 import CameraRail from "@/components/studio/CameraRail";
 import LocalCameraCard from "@/components/studio/LocalCameraCard";
@@ -52,11 +51,22 @@ export default function DirectorConsole({ sessionId }) {
   const initializedRef = useRef(false);
 
   const local = useLocalCamera({ enabled: localEnabled, facing, resolution: "720p", audio: true });
-  const { streams: remoteStreams } = useRemoteCameras({
+  const {
+    streams: remoteStreams,
+    controlStates,
+    sendCommand: sendRemoteCommand,
+  } = useRemoteCameras({
     sessionId,
     cameras: participants,
     signals,
   });
+
+  const handleRemoteCommand = (cameraId, command, value) => {
+    const sent = sendRemoteCommand(cameraId, command, value);
+    if (!sent) {
+      toast.error("La caméra doit être en transmission pour recevoir cette commande.");
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -70,7 +80,7 @@ export default function DirectorConsole({ sessionId }) {
         delay = 8000;
       } else {
         try {
-          const snapshot = await studioTick({ data: { sessionId } });
+          const snapshot = await studioTick({ data: { sessionId, deviceId: deviceId() } });
           if (!alive) return;
           if (!snapshot?.session) {
             setLoading(false);
@@ -118,7 +128,7 @@ export default function DirectorConsole({ sessionId }) {
   const stripItems = useMemo(() => {
     const list = [];
     if (local.stream) {
-      list.push({ id: "local", name: "CAM RÉAL", stream: local.stream });
+      list.push({ id: "local", name: "CAM RÉAL", stream: local.stream, local: true });
     }
     for (const participant of participants) {
       list.push({
@@ -126,6 +136,8 @@ export default function DirectorConsole({ sessionId }) {
         name: participant.name,
         stream: remoteStreams[participant.id] || null,
         state: effectiveConnectionState(participant),
+        torch: participant.torch,
+        microphone_muted: participant.microphone_muted,
       });
     }
     return list;
@@ -337,10 +349,11 @@ export default function DirectorConsole({ sessionId }) {
           </h1>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <JoinCode code={session.join_code} compact />
-          <div className="hidden sm:block">
-            <BroadcastPanel session={session} />
-          </div>
+          <img
+            src="/brand/multicam-studio-logo.webp"
+            alt="MULTICAM STUDIO"
+            className="h-9 w-9 rounded-lg border border-border/70 object-cover"
+          />
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" className="gap-1.5">
@@ -365,6 +378,19 @@ export default function DirectorConsole({ sessionId }) {
         </div>
       </header>
 
+      <section className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-standby/30 bg-standby/5 p-4 sm:mx-4">
+        <div className="min-w-0">
+          <p className="label-xs">Code d’appairage</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Saisissez ce code dans l’espace caméra de vos téléphones.
+          </p>
+        </div>
+        <JoinCode code={session.join_code} />
+        <span className="font-mono text-xs text-muted-foreground">
+          {participants.length}/4 téléphones
+        </span>
+      </section>
+
       <div className="grid gap-3 p-3 sm:gap-4 sm:p-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-3">
           <ProgramMonitor
@@ -380,12 +406,12 @@ export default function DirectorConsole({ sessionId }) {
             onToggleFullscreen={() => setFullscreen((value) => !value)}
           />
 
-          <SourceStrip
+          <CameraRail
             items={stripItems}
             activeId={activeId}
             onSelect={setActiveId}
-            localActive={localEnabled}
-            onAddLocal={() => setLocalEnabled(true)}
+            controlStates={controlStates}
+            onCommand={handleRemoteCommand}
           />
 
           <RecordingPanel
@@ -401,13 +427,10 @@ export default function DirectorConsole({ sessionId }) {
             sourceCount={sources.length}
           />
 
-          <div className="sm:hidden">
-            <BroadcastPanel session={session} />
-          </div>
         </div>
 
-        <aside className="space-y-3">
-          <CameraRail participants={participants} activeId={activeId} onSelect={setActiveId} />
+        <aside className="space-y-3 xl:sticky xl:top-[76px] xl:self-start">
+          <BroadcastPanel session={session} />
           <LocalCameraCard
             enabled={localEnabled}
             onToggle={() => setLocalEnabled((value) => !value)}

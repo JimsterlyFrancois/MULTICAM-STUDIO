@@ -39,12 +39,11 @@ function tabOf(pathname) {
 function BrandMark({ compact = false }) {
   return (
     <Link to="/" className="flex items-center gap-3">
-      <span className="grid h-9 w-9 grid-cols-2 gap-[3px] rounded-lg bg-foreground p-[5px]">
-        <span className="rounded-[2px] bg-onair" />
-        <span className="rounded-[2px] bg-foreground/30" />
-        <span className="rounded-[2px] bg-foreground/30" />
-        <span className="rounded-[2px] bg-foreground/30" />
-      </span>
+      <img
+        src="/brand/multicam-studio-logo.webp"
+        alt="MULTICAM STUDIO"
+        className="h-9 w-9 rounded-lg border border-border/70 object-cover"
+      />
       {!compact && (
         <span className="leading-none">
           <span className="block font-display text-[17px] font-semibold uppercase tracking-[0.14em]">

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cloudflare } from "@/api/cloudflareClient";
 import { cameraTick } from "@/lib/server-fns";
+import { deviceId } from "@/lib/guest";
 import { useLocalCamera } from "@/hooks/useLocalCamera";
 import { useCameraPublisher } from "@/hooks/useCameraPublisher";
 import CameraStage from "@/components/camera/CameraStage";
@@ -49,12 +50,40 @@ function CameraSessionPage() {
   const initialisedRef = useRef(false);
 
   const local = useLocalCamera({ enabled: transmitting, facing, resolution, audio: true });
+
+  const persist = useCallback((patch) => {
+    if (!participantId) return;
+    cloudflare.entities.CameraParticipant.update(participantId, patch).catch(() => {});
+  }, [participantId]);
+
+  const handleRemoteControl = useCallback(async ({ command, value }) => {
+    if (command === "microphone") {
+      const audioTrack = local.stream?.getAudioTracks?.()[0];
+      if (!audioTrack) throw new Error("Micro indisponible sur ce téléphone.");
+      const microphoneMuted = Boolean(value);
+      audioTrack.enabled = !microphoneMuted;
+      persist({ microphone_muted: microphoneMuted });
+      return { microphoneMuted };
+    }
+
+    if (command === "torch") {
+      const torchOn = Boolean(value);
+      const applied = await local.setTorch(torchOn);
+      if (!applied) throw new Error("Flash non pris en charge par cette caméra.");
+      persist({ torch: torchOn });
+      return { torchOn };
+    }
+
+    throw new Error("Commande inconnue.");
+  }, [local.stream, local.setTorch, persist]);
+
   const { state: linkState } = useCameraPublisher({
     sessionId,
     cameraId: participantId,
     stream: local.stream,
     enabled: transmitting,
     signals,
+    onControl: handleRemoteControl,
   });
 
   useEffect(() => {
@@ -77,7 +106,7 @@ function CameraSessionPage() {
       } else {
         try {
           const snapshot = await cameraTick({
-            data: { sessionId, participantId },
+            data: { sessionId, participantId, deviceId: deviceId() },
           });
           if (!alive) return;
           setSession(snapshot.session);
@@ -123,11 +152,6 @@ function CameraSessionPage() {
   useEffect(() => {
     if (local.error && transmitting) setTransmitting(false);
   }, [local.error, transmitting]);
-
-  const persist = (patch) => {
-    if (!participantId) return;
-    cloudflare.entities.CameraParticipant.update(participantId, patch).catch(() => {});
-  };
 
   const handleFlip = () => {
     const next = facing === "front" ? "back" : "front";
