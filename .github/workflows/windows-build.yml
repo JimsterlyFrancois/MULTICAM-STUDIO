@@ -1,17 +1,23 @@
-name: MULTICAM STUDIO - Windows EXE
+name: MULTICAM STUDIO - Windows EXE (security-gated)
 
 on:
-  push:
-    branches:
-      - migration/cloudflare-native
   workflow_dispatch:
+    inputs:
+      approve_release:
+        description: "Confirmer que la revue de sécurité Windows est terminée"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   windows-build:
-    name: Build Windows installer
+    # A repository variable must also be explicitly enabled by an owner.
+    # This keeps ordinary pushes and unreviewed manual runs from producing installers.
+    if: \${{ inputs.approve_release == true && vars.WINDOWS_RELEASE_APPROVED == 'true' }}
+    name: Build Windows installer after security approval
     runs-on: windows-latest
     timeout-minutes: 45
 
@@ -24,6 +30,19 @@ jobs:
         with:
           node-version: 22
 
+      - name: Refuse non-reproducible builds
+        shell: pwsh
+        run: |
+          if (!(Test-Path "package-lock.json")) {
+            throw "BUILD BLOQUÉ : package-lock.json absent. Les dépendances ne sont pas verrouillées."
+          }
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
       - name: Set up Python for application icons
         uses: actions/setup-python@v5
         with:
@@ -32,25 +51,51 @@ jobs:
       - name: Install icon generator
         run: python -m pip install --disable-pip-version-check Pillow
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Build static web application for offline Windows
+      - name: Build static web application
         run: npm run desktop:build:offline
 
       - name: Generate official application icon
         run: python .github/scripts/generate-app-icons.py
 
-      - name: Prepare minimal offline Windows package
+      - name: Prepare Windows package
         run: npm run desktop:prepare:win
 
       - name: Package Windows installer
         run: npx electron-builder --win nsis --x64 --publish never
 
-      - name: Upload Windows installer
+      - name: Scan installer with Microsoft Defender
+        shell: pwsh
+        run: |
+          $scan = Get-Command Start-MpScan -ErrorAction SilentlyContinue
+          if (!$scan) {
+            throw "BUILD BLOQUÉ : Microsoft Defender n'est pas disponible sur le runner."
+          }
+          Update-MpSignature
+          Start-MpScan -ScanType CustomScan -ScanPath "$PWD\release"
+          $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installateur Windows absent." }
+          $path = [Regex]::Escape($installer.FullName)
+          $detections = Get-MpThreatDetection | Where-Object {
+            ($_.Resources -join [Environment]::NewLine) -match $path
+          }
+          if ($detections) {
+            throw "BUILD BLOQUÉ : Microsoft Defender a signalé une menace dans l'installateur."
+          }
+
+      - name: Require a valid digital signature
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installateur Windows absent." }
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($signature.Status -ne "Valid") {
+            throw "PUBLICATION BLOQUÉE : l'installateur n'a pas une signature numérique valide."
+          }
+
+      - name: Upload approved installer
         uses: actions/upload-artifact@v4
         with:
-          name: MULTICAM-STUDIO-Windows-EXE
+          name: MULTICAM-STUDIO-Windows-EXE-SECURITY-APPROVED
           path: release/*.exe
           if-no-files-found: error
           retention-days: 14
