@@ -132,6 +132,7 @@
       "src/**/*",
       "public/**/*",
       ".output/**/*",
+      "dist/**/*",
       "migrations/**/*",
       "vite.config.js",
       "wrangler.jsonc",
