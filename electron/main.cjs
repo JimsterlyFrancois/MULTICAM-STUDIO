@@ -4,6 +4,8 @@ const path = require("node:path");
 const http = require("node:http");
 
 const HOST = "127.0.0.1";
+// A stable origin keeps localStorage, remembered sessions and device identity across launches.
+const PORT = 43117;
 let localServer;
 let mainWindow;
 
@@ -73,10 +75,9 @@ function startLocalServer() {
 
   return new Promise((resolve, reject) => {
     localServer.once("error", reject);
-    localServer.listen(0, HOST, () => {
+    localServer.listen(PORT, HOST, () => {
       localServer.removeListener("error", reject);
-      const address = localServer.address();
-      resolve(`http://${HOST}:${address.port}`);
+      resolve(`http://${HOST}:${PORT}`);
     });
   });
 }
@@ -100,14 +101,30 @@ async function startLocalApp() {
   await mainWindow.loadURL(appUrl);
 }
 
-app.whenReady().then(async () => {
-  try {
-    await startLocalApp();
-  } catch (error) {
-    dialog.showErrorBox("MULTICAM STUDIO — démarrage impossible", error.message);
-    app.quit();
-  }
-});
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(async () => {
+    try {
+      await startLocalApp();
+    } catch (error) {
+      const message =
+        error.code === "EADDRINUSE"
+          ? `Le port local ${PORT} est déjà utilisé. Fermez l’autre instance de MULTICAM STUDIO puis réessayez.`
+          : error.message;
+      dialog.showErrorBox("MULTICAM STUDIO — démarrage impossible", message);
+      app.quit();
+    }
+  });
+}
 
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
