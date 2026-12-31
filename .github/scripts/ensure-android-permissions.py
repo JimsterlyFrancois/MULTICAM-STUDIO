@@ -22,5 +22,14 @@ for permission in required:
         node = ET.Element("uses-permission")
         node.set(android + "name", permission)
         root.insert(0, node)
+
+application = root.find("application")
+if application is None:
+    raise SystemExit("Élément application absent du manifeste Android.")
+
+# HTTP is used only to contact a private IPv4 address on the user's local Wi-Fi.
+# The app validates the entered host against RFC1918 ranges before making requests.
+application.set(android + "usesCleartextTraffic", "true")
+
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 print("Permissions Android réseau, caméra et microphone vérifiées.")
