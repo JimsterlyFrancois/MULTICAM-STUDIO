@@ -127,7 +127,10 @@ export function useCameraPublisher({
     };
 
     (async () => {
-      for (const signal of signals) {
+      const orderedSignals = [...signals].sort(
+        (left, right) => new Date(left.created_date || 0) - new Date(right.created_date || 0),
+      );
+      for (const signal of orderedSignals) {
         if (cancelled) return;
         if (processedRef.current.has(signal.id)) continue;
         processedRef.current.add(signal.id);

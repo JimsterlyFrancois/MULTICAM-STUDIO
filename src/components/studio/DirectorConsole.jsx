@@ -12,6 +12,7 @@ import { saveLocalVideo, storageEstimate } from "@/lib/offlineLibrary";
 import { effectiveConnectionState } from "@/lib/studio";
 import { deviceId } from "@/lib/guest";
 import ProgramMonitor from "@/components/studio/ProgramMonitor";
+import SourceStrip from "@/components/studio/SourceStrip";
 import RecordingPanel from "@/components/studio/RecordingPanel";
 import CameraRail from "@/components/studio/CameraRail";
 import LocalCameraCard from "@/components/studio/LocalCameraCard";

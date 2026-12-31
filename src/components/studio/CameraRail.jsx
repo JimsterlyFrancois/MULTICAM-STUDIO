@@ -1,5 +1,4 @@
 import {
-  Camera,
   CameraOff,
   Flashlight,
   Mic,
