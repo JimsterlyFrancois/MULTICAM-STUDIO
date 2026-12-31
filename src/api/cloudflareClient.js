@@ -1,4 +1,4 @@
-import { localApiBaseUrl } from "@/lib/localHost";
+import { localApiBaseUrl, localApiHeaders } from "@/lib/localHost";
 import { isAndroidApp } from "@/lib/nativeApp";
 
 const deviceId = () => {
@@ -22,6 +22,7 @@ async function request(url, options = {}) {
     headers: {
       "x-device-id": deviceId(),
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(base ? await localApiHeaders() : {}),
       ...options.headers,
     },
   });
