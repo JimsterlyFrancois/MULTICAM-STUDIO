@@ -2,13 +2,31 @@ const { app, BrowserWindow, dialog } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
+const os = require("node:os");
+const crypto = require("node:crypto");
 
-const HOST = "127.0.0.1";
-// A stable origin keeps localStorage, remembered sessions and device identity across launches.
+const APP_HOST = "127.0.0.1";
+const BIND_HOST = "0.0.0.0";
 const PORT = 43117;
-let localServer;
-let mainWindow;
-
+const MAX_JSON_BYTES = 1024 * 1024;
+const ALLOWED_ENTITIES = new Set([
+  "Session",
+  "CameraParticipant",
+  "Signal",
+  "Production",
+  "ShotLog",
+  "UserPreferences",
+  "CaptureSettings",
+  "AppRelease",
+]);
+const ALLOWED_ORIGINS = new Set([
+  `http://127.0.0.1:${PORT}`,
+  `http://localhost:${PORT}`,
+  "capacitor://localhost",
+  "ionic://localhost",
+  "http://localhost",
+  "https://localhost",
+]);
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -25,8 +43,364 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
   ".mp4": "video/mp4",
-  ".webm": "video/webm"
+  ".webm": "video/webm",
 };
+
+let localServer;
+let mainWindow;
+let store = { records: [] };
+let storeFile = "";
+
+function loadStore() {
+  const directory = app.getPath("userData");
+  fs.mkdirSync(directory, { recursive: true });
+  storeFile = path.join(directory, "multicam-local-data.json");
+  if (!fs.existsSync(storeFile)) return;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+    if (parsed && Array.isArray(parsed.records)) store = parsed;
+  } catch {
+    const recovery = `${storeFile}.corrupt-${Date.now()}`;
+    try { fs.renameSync(storeFile, recovery); } catch {}
+    store = { records: [] };
+  }
+}
+
+function persistStore() {
+  const temporary = `${storeFile}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(store), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(temporary, storeFile);
+}
+
+function ownerFor(request) {
+  const id = String(request.headers["x-device-id"] || "").trim().slice(0, 120);
+  if (!/^[A-Za-z0-9_-]{8,120}$/.test(id)) {
+    throw Object.assign(new Error("Identifiant local de l’appareil invalide."), { status: 400 });
+  }
+  return `device:${id}`;
+}
+
+function publicRecord(record) {
+  return {
+    ...record.data,
+    id: record.id,
+    owner_id: record.owner_id,
+    created_date: new Date(record.created_at).toISOString(),
+  };
+}
+
+function matches(record, filters = {}) {
+  return Object.entries(filters || {}).every(([key, expected]) => {
+    if (expected && typeof expected === "object" && Array.isArray(expected.$in)) {
+      return expected.$in.includes(record[key]);
+    }
+    return record[key] === expected;
+  });
+}
+
+function findRecords(entity, predicate = () => true) {
+  return store.records
+    .filter((record) => record.entity === entity)
+    .filter((record) => predicate(publicRecord(record)))
+    .sort((a, b) => b.created_at - a.created_at);
+}
+
+function createRecord(entity, owner, data) {
+  const now = Date.now();
+  const id = crypto.randomUUID();
+  const recordData = { ...(data && typeof data === "object" ? data : {}), id, created_date: new Date(now).toISOString() };
+  const record = { id, entity, owner_id: owner, data: recordData, created_at: now, updated_at: now };
+  store.records.push(record);
+  persistStore();
+  return publicRecord(record);
+}
+
+function updateRecord(record, changes) {
+  record.data = { ...record.data, ...(changes && typeof changes === "object" ? changes : {}), updated_date: new Date().toISOString() };
+  record.updated_at = Date.now();
+  persistStore();
+  return publicRecord(record);
+}
+
+function sendJson(response, status, data, extraHeaders = {}) {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    ...extraHeaders,
+  });
+  response.end(JSON.stringify(data));
+}
+
+function applyCors(request, response) {
+  const origin = request.headers.origin;
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return false;
+  response.setHeader("Access-Control-Allow-Origin", origin);
+  response.setHeader("Vary", "Origin");
+  response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Device-Id");
+  response.setHeader("Access-Control-Max-Age", "600");
+  return true;
+}
+
+function readJson(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    let size = 0;
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      size += Buffer.byteLength(chunk, "utf8");
+      if (size > MAX_JSON_BYTES) {
+        reject(Object.assign(new Error("Requête trop volumineuse."), { status: 413 }));
+        request.destroy();
+        return;
+      }
+      body += chunk;
+    });
+    request.on("end", () => {
+      try { resolve(body ? JSON.parse(body) : {}); }
+      catch { reject(Object.assign(new Error("JSON invalide."), { status: 400 })); }
+    });
+    request.on("error", reject);
+  });
+}
+
+function sessionView(session) {
+  if (!session) return null;
+  return {
+    id: session.id,
+    title: session.title,
+    join_code: session.join_code,
+    director_name: session.director_name,
+    status: session.status,
+    recording_state: session.recording_state,
+    active_camera_id: session.active_camera_id || null,
+    record_quality: session.record_quality,
+    broadcast_target: session.broadcast_target || "",
+    broadcast_rtmp_url: session.broadcast_rtmp_url || "",
+    broadcast_note: session.broadcast_note || "",
+    started_at: session.started_at,
+  };
+}
+
+function signalView(signal) {
+  return {
+    id: signal.id,
+    camera_id: signal.camera_id,
+    type: signal.type,
+    payload: signal.payload,
+    created_date: signal.created_date,
+  };
+}
+
+function apiData(request, response, body) {
+  const entity = String(body.entity || "");
+  const operation = String(body.operation || "");
+  if (!ALLOWED_ENTITIES.has(entity)) return sendJson(response, 400, { error: "Type de données non autorisé." });
+  const owner = ownerFor(request);
+  const isPublicRelease = entity === "AppRelease";
+
+  if (["filter", "count", "aggregate"].includes(operation)) {
+    const records = findRecords(entity, (item) => (isPublicRelease || item.owner_id === owner) && matches(item, body.filter));
+    if (operation === "count") return sendJson(response, 200, { count: records.length });
+    if (operation === "aggregate") {
+      const field = String(body.field || "");
+      const value = records.reduce((sum, item) => sum + (Number(item[field]) || 0), 0);
+      return sendJson(response, 200, { value, sum: value });
+    }
+    const sort = String(body.sort || "-created_date");
+    const key = sort.replace(/^-/, "");
+    const direction = sort.startsWith("-") ? -1 : 1;
+    records.sort((a, b) => {
+      const left = publicRecord(a)[key];
+      const right = publicRecord(b)[key];
+      return (left > right ? 1 : left < right ? -1 : 0) * direction;
+    });
+    const limit = Math.max(1, Math.min(Number(body.limit) || 100, 500));
+    return sendJson(response, 200, { items: records.slice(0, limit).map(publicRecord) });
+  }
+
+  if (operation === "create") {
+    if (entity === "AppRelease") return sendJson(response, 403, { error: "Création réservée à l’administrateur." });
+    if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+      return sendJson(response, 400, { error: "Données invalides." });
+    }
+    if (entity === "CameraParticipant") {
+      const session = store.records.find((record) => record.entity === "Session" && record.id === body.data.session_id && ["standby", "live"].includes(record.data.status));
+      if (!session) return sendJson(response, 404, { error: "Session locale introuvable ou terminée." });
+      const count = findRecords("CameraParticipant", (item) => item.session_id === body.data.session_id && item.connection_state !== "disconnected").length;
+      if (count >= 4) return sendJson(response, 409, { error: "La session a atteint sa limite de quatre caméras." });
+    }
+    return sendJson(response, 201, createRecord(entity, owner, body.data));
+  }
+
+  if (["get", "update", "delete"].includes(operation)) {
+    const record = store.records.find((item) => item.entity === entity && item.id === String(body.id) && (isPublicRelease || item.owner_id === owner));
+    if (!record) return sendJson(response, 404, { error: "Enregistrement introuvable." });
+    if (operation === "get") return sendJson(response, 200, publicRecord(record));
+    if (operation === "update") return sendJson(response, 200, updateRecord(record, body.data));
+    store.records = store.records.filter((item) => item !== record);
+    persistStore();
+    return sendJson(response, 200, { ok: true });
+  }
+
+  if (operation === "deleteMany") {
+    const before = store.records.length;
+    store.records = store.records.filter((record) => {
+      if (record.entity !== entity || record.owner_id !== owner) return true;
+      return !matches(publicRecord(record), body.filter);
+    });
+    const deleted = before - store.records.length;
+    if (deleted) persistStore();
+    return sendJson(response, 200, { deleted });
+  }
+
+  return sendJson(response, 400, { error: "Opération locale inconnue." });
+}
+
+function apiStudio(request, response, body) {
+  const data = body.data && typeof body.data === "object" ? body.data : body;
+  const operation = String(body.operation || "");
+  const owner = ownerFor(request);
+  const records = (entity, predicate = () => true) => findRecords(entity, predicate);
+  const get = (entity, id) => store.records.find((item) => item.entity === entity && item.id === id);
+  const saveSignal = (payload) => createRecord("Signal", owner, payload);
+
+  if (operation === "lookupSession") {
+    const code = String(data.code || "").trim().toUpperCase();
+    const session = records("Session", (item) => item.join_code === code && ["standby", "live"].includes(item.status))[0];
+    if (!session) return sendJson(response, 200, { session: null, devices: 0, maxCameras: 4 });
+    const participants = records("CameraParticipant", (item) => item.session_id === session.id && item.connection_state !== "disconnected");
+    return sendJson(response, 200, {
+      session: {
+        id: session.id,
+        title: session.title,
+        join_code: session.join_code,
+        director_name: session.director_name,
+        status: session.status,
+        record_quality: session.record_quality,
+      },
+      devices: participants.length,
+      maxCameras: 4,
+    });
+  }
+
+  if (operation === "mySessions") {
+    const limit = Math.max(1, Math.min(Number(data.limit) || 20, 50));
+    const sessions = records("Session", (item) => item.owner_id === owner).slice(0, limit).map((item) => ({
+      ...sessionView(publicRecord(item)),
+      devices: records("CameraParticipant", (participant) => participant.session_id === item.id).length,
+    }));
+    return sendJson(response, 200, { sessions });
+  }
+
+  if (operation === "studioTick") {
+    const sessionRecord = get("Session", String(data.sessionId || ""));
+    if (!sessionRecord || sessionRecord.owner_id !== owner) {
+      return sendJson(response, 200, { session: null, participants: [], signals: [] });
+    }
+    const cutoff = Date.now() - 180000;
+    const participants = records("CameraParticipant", (item) => item.session_id === sessionRecord.id);
+    const signals = records("Signal", (item) => item.session_id === sessionRecord.id && item.from === "camera");
+    const previousLength = store.records.length;
+    store.records = store.records.filter((record) => !(record.entity === "Signal" && record.data.session_id === sessionRecord.id && record.created_at < cutoff));
+    if (store.records.length !== previousLength) persistStore();
+    return sendJson(response, 200, { session: sessionView(publicRecord(sessionRecord)), participants, signals: signals.map(signalView) });
+  }
+
+  if (operation === "cameraTick") {
+    const participant = get("CameraParticipant", String(data.participantId || ""));
+    if (!participant || participant.owner_id !== owner || participant.data.session_id !== data.sessionId) {
+      return sendJson(response, 403, { error: "Cette caméra n’appartient pas à la session." });
+    }
+    participant.data.last_seen = new Date().toISOString();
+    participant.updated_at = Date.now();
+    persistStore();
+    const session = get("Session", String(data.sessionId || ""));
+    const signals = records("Signal", (item) => item.session_id === data.sessionId && item.camera_id === participant.id && item.from === "director");
+    return sendJson(response, 200, {
+      session: session ? {
+        id: session.id,
+        title: session.data.title,
+        status: session.data.status,
+        recording_state: session.data.recording_state,
+        active_camera_id: session.data.active_camera_id || null,
+        record_quality: session.data.record_quality,
+      } : null,
+      participant: publicRecord(participant),
+      signals: signals.map(signalView),
+    });
+  }
+
+  if (operation === "postSignal") {
+    const sessionId = String(data.sessionId || "");
+    const cameraId = String(data.cameraId || "");
+    if (data.role === "director") {
+      const session = get("Session", sessionId);
+      if (!session || session.owner_id !== owner) return sendJson(response, 404, { error: "Session introuvable." });
+    } else if (data.role === "camera") {
+      const participant = get("CameraParticipant", cameraId);
+      if (!participant || participant.owner_id !== owner || participant.data.session_id !== sessionId) {
+        return sendJson(response, 403, { error: "Cette caméra n’appartient pas à la session." });
+      }
+    } else {
+      return sendJson(response, 400, { error: "Rôle de signalisation invalide." });
+    }
+    if (!["offer", "answer", "candidate"].includes(data.type) || typeof data.payload !== "string" || data.payload.length < 2 || data.payload.length > 20000) {
+      return sendJson(response, 400, { error: "Signal WebRTC invalide." });
+    }
+    saveSignal({ session_id: sessionId, camera_id: cameraId, from: data.role, type: data.type, payload: data.payload });
+    return sendJson(response, 200, { ok: true });
+  }
+
+  return sendJson(response, 400, { error: "Opération de studio inconnue." });
+}
+
+function privateLanAddresses() {
+  const addresses = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry && entry.family === "IPv4" && !entry.internal) {
+        const parts = entry.address.split(".").map(Number);
+        const isPrivate = parts[0] === 10 ||
+          (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+          (parts[0] === 192 && parts[1] === 168);
+        if (isPrivate) addresses.push(entry.address);
+      }
+    }
+  }
+  return [...new Set(addresses)];
+}
+
+async function handleApi(request, response, pathname) {
+  if (!applyCors(request, response)) return sendJson(response, 403, { error: "Origine refusée." });
+  if (request.method === "OPTIONS") {
+    response.writeHead(204);
+    return response.end();
+  }
+  if (pathname === "/api/host" && request.method === "GET") {
+    return sendJson(response, 200, { port: PORT, addresses: privateLanAddresses() });
+  }
+  if (pathname === "/api/auth" && request.method === "GET") {
+    return sendJson(response, 401, { error: "Aucun compte n’est requis pour le mode local." });
+  }
+  if (pathname === "/api/auth" && request.method === "POST") {
+    const body = await readJson(request);
+    const action = new URL(request.url, "http://localhost").searchParams.get("action");
+    if (action === "logout") return sendJson(response, 200, { ok: true });
+    return sendJson(response, 403, { error: "Les comptes en ligne ne sont pas activés dans le mode local." });
+  }
+  if (pathname === "/api/data" && request.method === "POST") {
+    return apiData(request, response, await readJson(request));
+  }
+  if (pathname === "/api/studio" && request.method === "POST") {
+    return apiStudio(request, response, await readJson(request));
+  }
+  if (pathname === "/api/files") {
+    return sendJson(response, 503, { error: "Le stockage cloud est désactivé en mode hors ligne. Les vidéos restent dans la bibliothèque locale." });
+  }
+  return sendJson(response, 404, { error: "Route locale introuvable." });
+}
 
 function startLocalServer() {
   const webRoot = path.join(app.getAppPath(), "dist", "client");
@@ -36,62 +410,75 @@ function startLocalServer() {
     throw new Error("Les fichiers de l’application sont absents. Réinstallez MULTICAM STUDIO avec la dernière version.");
   }
 
-  localServer = http.createServer((req, res) => {
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      res.writeHead(405, { Allow: "GET, HEAD" }).end("Method not allowed");
+  loadStore();
+
+  localServer = http.createServer(async (request, response) => {
+    let requestPath;
+    try {
+      requestPath = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    } catch {
+      response.writeHead(400).end("Bad request");
       return;
     }
 
-    let requestPath;
-    try {
-      requestPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
-    } catch {
-      res.writeHead(400).end("Bad request");
+    if (requestPath.startsWith("/api/")) {
+      try {
+        await handleApi(request, response, requestPath);
+      } catch (error) {
+        if (!response.headersSent) {
+          sendJson(response, error.status || 400, { error: error.message || "Erreur locale." });
+        } else {
+          response.destroy();
+        }
+      }
+      return;
+    }
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      response.writeHead(405, { Allow: "GET, HEAD" }).end("Method not allowed");
+      return;
+    }
+
+    // The desktop interface itself is loopback-only; LAN devices can reach only the API.
+    const host = String(request.headers.host || "").toLowerCase();
+    if (![ `127.0.0.1:${PORT}`, `localhost:${PORT}` ].includes(host)) {
+      response.writeHead(403, { "X-Content-Type-Options": "nosniff" }).end("Interface locale uniquement");
       return;
     }
 
     const relativePath = requestPath.replace(/^\/+/, "");
     let filePath = path.resolve(webRoot, relativePath || "index.html");
-
     if (filePath !== webRoot && !filePath.startsWith(webRoot + path.sep)) {
-      res.writeHead(403).end("Forbidden");
+      response.writeHead(403).end("Forbidden");
       return;
     }
-
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-      filePath = path.join(filePath, "index.html");
-    }
-
-    // Client-side routes fall back to the app entry point; missing assets remain 404.
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, "index.html");
     if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
       if (path.extname(requestPath)) {
-        res.writeHead(404).end("Not found");
+        response.writeHead(404).end("Not found");
         return;
       }
       filePath = indexFile;
     }
 
-    res.writeHead(200, {
+    response.writeHead(200, {
       "Content-Type": MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream",
       "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",
       "Permissions-Policy": "camera=(self), microphone=(self)",
-      "Cross-Origin-Resource-Policy": "same-origin"
+      "Cross-Origin-Resource-Policy": "same-origin",
     });
-    if (req.method === "HEAD") {
-      res.end();
-      return;
-    }
-    fs.createReadStream(filePath).pipe(res);
+    if (request.method === "HEAD") return response.end();
+    fs.createReadStream(filePath).pipe(response);
   });
 
   return new Promise((resolve, reject) => {
     localServer.once("error", reject);
-    localServer.listen(PORT, HOST, () => {
+    localServer.listen(PORT, BIND_HOST, () => {
       localServer.removeListener("error", reject);
-      resolve(`http://${HOST}:${PORT}`);
+      resolve(`http://${APP_HOST}:${PORT}`);
     });
   });
 }
@@ -109,30 +496,23 @@ async function startLocalApp() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
-    }
+      sandbox: true,
+    },
   });
   const trustedOrigin = new URL(appUrl).origin;
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
-    try {
-      if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault();
-    } catch {
-      event.preventDefault();
-    }
+    try { if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault(); }
+    catch { event.preventDefault(); }
   });
   mainWindow.webContents.on("will-redirect", (event, targetUrl) => {
-    try {
-      if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault();
-    } catch {
-      event.preventDefault();
-    }
+    try { if (new URL(targetUrl).origin !== trustedOrigin) event.preventDefault(); }
+    catch { event.preventDefault(); }
   });
   await mainWindow.loadURL(appUrl);
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
-
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
@@ -141,15 +521,12 @@ if (!hasSingleInstanceLock) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
-
   app.whenReady().then(async () => {
-    try {
-      await startLocalApp();
-    } catch (error) {
-      const message =
-        error.code === "EADDRINUSE"
-          ? `Le port local ${PORT} est déjà utilisé. Fermez l’autre instance de MULTICAM STUDIO puis réessayez.`
-          : error.message;
+    try { await startLocalApp(); }
+    catch (error) {
+      const message = error.code === "EADDRINUSE"
+        ? `Le port local ${PORT} est déjà utilisé. Fermez l’autre instance de MULTICAM STUDIO puis réessayez.`
+        : error.message;
       dialog.showErrorBox("MULTICAM STUDIO — démarrage impossible", message);
       app.quit();
     }
