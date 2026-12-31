@@ -188,7 +188,12 @@ function createRecord(entity, owner, data) {
     throw Object.assign(new Error("La limite de stockage des métadonnées locales est atteinte. Exportez ou supprimez des sessions anciennes."), { status: 507 });
   }
   store.records.push(record);
-  persistStore();
+  try {
+    persistStore();
+  } catch (error) {
+    store.records.pop();
+    throw error;
+  }
   return publicRecord(record);
 }
 
@@ -367,19 +372,33 @@ function apiData(request, response, body) {
     if (!record) return sendJson(response, 404, { error: "Enregistrement introuvable." });
     if (operation === "get") return sendJson(response, 200, publicRecord(record));
     if (operation === "update") return sendJson(response, 200, updateRecord(record, body.data));
+    const previousRecords = store.records;
     store.records = store.records.filter((item) => item !== record);
-    persistStore();
+    try {
+      persistStore();
+    } catch (error) {
+      store.records = previousRecords;
+      throw error;
+    }
     return sendJson(response, 200, { ok: true });
   }
 
   if (operation === "deleteMany") {
-    const before = store.records.length;
-    store.records = store.records.filter((record) => {
+    const previousRecords = store.records;
+    const nextRecords = previousRecords.filter((record) => {
       if (record.entity !== entity || record.owner_id !== owner) return true;
       return !matches(publicRecord(record), body.filter);
     });
-    const deleted = before - store.records.length;
-    if (deleted) persistStore();
+    const deleted = previousRecords.length - nextRecords.length;
+    if (deleted) {
+      store.records = nextRecords;
+      try {
+        persistStore();
+      } catch (error) {
+        store.records = previousRecords;
+        throw error;
+      }
+    }
     return sendJson(response, 200, { deleted });
   }
 
