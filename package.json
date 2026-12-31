@@ -11,7 +11,8 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "desktop:pack:win": "npm run build && electron-builder --win nsis --x64"
+    "desktop:pack:win": "npm run build && npm run desktop:prepare:win && electron-builder --win nsis --x64 --publish never",
+    "desktop:prepare:win": "node scripts/prepare-windows-package.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.54.6",
@@ -91,7 +92,7 @@
   "devDependencies": {
     "@eslint/js": "^9.19.0",
     "autoprefixer": "^10.4.20",
-    "electron": "^40.0.0",
+    "electron": "45.8.3",
     "electron-builder": "^26.0.12",
     "eslint": "^9.19.0",
     "eslint-plugin-react-hooks": "^5.0.0",
@@ -123,21 +124,14 @@
   "build": {
     "appId": "ht.multicam.studio",
     "productName": "MULTICAM STUDIO",
-    "asar": false,
+    "asar": true,
     "directories": {
+      "app": "desktop-package",
       "output": "release"
     },
     "files": [
-      "electron/**/*",
-      "src/**/*",
-      "public/**/*",
-      ".output/**/*",
-      "dist/**/*",
-      "migrations/**/*",
-      "vite.config.js",
-      "wrangler.jsonc",
-      "package.json",
-      "node_modules/**/*"
+      "main.cjs",
+      "dist/client/**/*"
     ],
     "win": {
       "target": [
@@ -156,6 +150,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "electronVersion": "45.8.3",
+    "electronLanguages": [
+      "en-US",
+      "fr"
+    ]
   }
 }
