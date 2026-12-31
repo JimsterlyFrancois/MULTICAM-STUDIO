@@ -40,6 +40,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Verify Electron main-process syntax
+        run: node --check electron/main.cjs
+
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
@@ -59,6 +62,22 @@ jobs:
 
       - name: Prepare Windows package
         run: npm run desktop:prepare:win
+
+      - name: Configure trusted Windows code signing
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "PUBLICATION BLOQUÉE : les secrets du certificat Authenticode ne sont pas configurés."
+          }
+          $bytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64)
+          $pfxPath = Join-Path $env:RUNNER_TEMP "multicam-code-signing.pfx"
+          [System.IO.File]::WriteAllBytes($pfxPath, $bytes)
+          "CSC_LINK=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CSC_KEY_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Package Windows installer
         run: npx electron-builder --win nsis --x64 --publish never
