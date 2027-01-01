@@ -3,6 +3,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { getDb, ownerKey } from "@/lib/cloudflare.server";
 import { getCurrentUser } from "@/lib/auth.server";
+import { deviceId } from "@/lib/guest";
+import { localApiBaseUrl, localApiHeaders } from "@/lib/localHost";
 
 const MAX_CAMERAS = 4;
 
@@ -99,7 +101,7 @@ const signalView = (signal) => ({
   created_date: signal.created_date,
 });
 
-export const lookupSession = createServerFn({ method: "POST" })
+const lookupSessionServer = createServerFn({ method: "POST" })
   .validator(z.object({ code: z.string().min(4).max(12) }))
   .handler(async ({ data }) => {
     const code = data.code.trim().toUpperCase();
@@ -133,7 +135,7 @@ export const lookupSession = createServerFn({ method: "POST" })
     };
   });
 
-export const mySessions = createServerFn({ method: "POST" })
+const mySessionsServer = createServerFn({ method: "POST" })
   .validator(
     z.object({
       ids: z.array(z.string().min(1).max(64)).max(30).optional(),
@@ -165,7 +167,7 @@ export const mySessions = createServerFn({ method: "POST" })
     return { sessions };
   });
 
-export const studioTick = createServerFn({ method: "POST" })
+const studioTickServer = createServerFn({ method: "POST" })
   .validator(
     z.object({
       sessionId: z.string().min(1).max(64),
@@ -199,7 +201,7 @@ export const studioTick = createServerFn({ method: "POST" })
     return { session: sessionView(session), participants, signals: signals.map(signalView) };
   });
 
-export const cameraTick = createServerFn({ method: "POST" })
+const cameraTickServer = createServerFn({ method: "POST" })
   .validator(
     z.object({
       sessionId: z.string().min(1).max(64),
@@ -246,7 +248,7 @@ export const cameraTick = createServerFn({ method: "POST" })
     };
   });
 
-export const postSignal = createServerFn({ method: "POST" })
+const postSignalServer = createServerFn({ method: "POST" })
   .validator(
     z.object({
       sessionId: z.string().min(1).max(64),
@@ -286,3 +288,39 @@ export const postSignal = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+
+async function localStudioRequest(operation, data = {}) {
+  const base = localApiBaseUrl();
+  if (!base) throw new Error("Adresse du PC non configurée.");
+  const response = await fetch(`${base}/api/studio`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-device-id": deviceId(),
+      ...(await localApiHeaders()),
+    },
+    body: JSON.stringify({ operation, data }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "Le service local du PC est indisponible.");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+// On Windows, all session operations use the embedded local service.
+// On Android, the same calls use the private PC address entered on the camera screen.
+// Browser/cloud deployments retain their Cloudflare server functions.
+export const lookupSession = ({ data }) =>
+  localApiBaseUrl() ? localStudioRequest("lookupSession", data) : lookupSessionServer({ data });
+export const mySessions = ({ data }) =>
+  localApiBaseUrl() ? localStudioRequest("mySessions", data) : mySessionsServer({ data });
+export const studioTick = ({ data }) =>
+  localApiBaseUrl() ? localStudioRequest("studioTick", data) : studioTickServer({ data });
+export const cameraTick = ({ data }) =>
+  localApiBaseUrl() ? localStudioRequest("cameraTick", data) : cameraTickServer({ data });
+export const postSignal = ({ data }) =>
+  localApiBaseUrl() ? localStudioRequest("postSignal", data) : postSignalServer({ data });
