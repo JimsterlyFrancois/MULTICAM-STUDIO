@@ -77,7 +77,6 @@
     "react-hot-toast": "^2.6.0",
     "react-leaflet": "^5.0.0",
     "react-markdown": "^9.0.1",
-    "react-quill-new": "^3.8.3",
     "react-resizable-panels": "^2.1.7",
     "recharts": "^2.15.4",
     "sonner": "^2.0.1",
@@ -113,14 +112,18 @@
       "dompurify@<3.5.0": "3.5.0"
     },
     "engine.io-client": {
-      "ws@<=8.23.0": "8.23.0"
+      "ws@<=8.23.4": "8.23.4"
     },
     "@cloudflare/vite-plugin": {
-      "ws@<=8.23.0": "8.23.0"
+      "ws@<=8.23.4": "8.23.4"
     },
     "miniflare": {
-      "ws@<=8.23.0": "8.23.0"
-    }
+      "ws@<=8.23.4": "8.23.4"
+    },
+    "minimatch": "11.0.31",
+    "semver": "7.8.6",
+    "tar": "8.2.3",
+    "ws": "8.23.4"
   },
   "build": {
     "appId": "ht.multicam.studio",
@@ -162,5 +165,9 @@
       "en-US",
       "fr"
     ]
+  },
+  "engines": {
+    "node": ">=22 <23",
+    "npm": ">=10"
   }
 }
