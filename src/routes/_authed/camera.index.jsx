@@ -3,7 +3,7 @@ import { useNavigate, createFileRoute } from "@tanstack/react-router";
 import { Camera, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { isAndroidApp } from "@/lib/nativeApp";
-import { savedLocalHostToken, savedLocalHostUrl, setLocalHostUrl } from "@/lib/localHost";
+import { savedLocalHostToken, savedLocalHostUrl, setLocalHostUrl, testLocalHostConnection } from "@/lib/localHost";
 import { lookupSession } from "@/lib/server-fns";
 import { joinAsCamera } from "@/lib/studio";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,10 @@ function CameraJoinPage() {
     setError(null);
     setLoading(true);
     try {
-      if (androidApp) setHost(setLocalHostUrl(host, hostToken));
+      if (androidApp) {
+        const connection = await testLocalHostConnection(host, hostToken);
+        setHost(setLocalHostUrl(connection.base, hostToken));
+      }
       const result = await lookupSession({ data: { code } });
       if (!result?.session) {
         setError("Aucune session active ne correspond à ce code.");
