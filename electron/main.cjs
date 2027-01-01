@@ -562,6 +562,16 @@ async function handleApi(request, response, pathname) {
     return response.end();
   }
   if (pathname === "/api/host") return sendJson(response, 403, { error: "Adresse de liaison accessible uniquement depuis le PC." });
+  if (pathname === "/api/health" && request.method === "GET") {
+    if (!hasValidHostToken(request)) {
+      return sendJson(response, 401, { error: "Clé locale invalide ou absente." });
+    }
+    return sendJson(response, 200, {
+      ok: true,
+      version: app.getVersion(),
+      capabilities: { localSessions: true, localSignaling: true },
+    });
+  }
   if (pathname === "/api/auth" && request.method === "GET") {
     return sendJson(response, 401, { error: "Aucun compte n’est requis pour le mode local." });
   }
