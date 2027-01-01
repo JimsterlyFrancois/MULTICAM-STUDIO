@@ -60,6 +60,48 @@ export function saveLocalHostToken(value) {
   if (/^[a-f0-9]{64}$/.test(token)) window.localStorage.setItem(TOKEN_KEY, token);
 }
 
+export async function testLocalHostConnection(value, token) {
+  const base = normalizeLocalHostUrl(value);
+  const secret = String(token || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(secret)) {
+    throw new Error("Clé privée de liaison invalide.");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(`${base}/api/health`, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { "x-host-token": secret },
+      signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      throw new Error("La clé privée ne correspond pas à ce PC.");
+    }
+    if (response.status === 403) {
+      throw new Error("Le PC refuse cette connexion. Vérifiez le réseau Wi-Fi.");
+    }
+    if (!response.ok || data.ok !== true) {
+      throw new Error(data.error || "Le service local du PC ne répond pas correctement.");
+    }
+    return { base, version: String(data.version || "") };
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error("Le PC ne répond pas. Vérifiez qu’il est allumé et connecté au même Wi-Fi.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("Impossible de joindre le PC. Vérifiez l’adresse, le Wi-Fi et l’autorisation réseau.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function localApiBaseUrl() {
   if (typeof window === "undefined") return "";
   if (
