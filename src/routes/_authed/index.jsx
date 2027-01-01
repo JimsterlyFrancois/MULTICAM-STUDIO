@@ -11,6 +11,7 @@ import { deviceId, rememberedSessions } from "@/lib/guest";
 import { readDeviceMode, saveDeviceMode } from "@/lib/deviceMode";
 import DeviceModePicker from "@/components/auth/DeviceModePicker";
 import { isAndroidApp } from "@/lib/nativeApp";
+import { saveLocalHostToken } from "@/lib/localHost";
 
 export const Route = createFileRoute("/_authed/")({
   component: HomePage,
@@ -40,6 +41,8 @@ function HomePage() {
   const [productions, setProductions] = useState([]);
   const [stats, setStats] = useState({ active: 0, productions: 0, size: 0, shots: 0 });
   const [storage, setStorage] = useState(null);
+  const [hostAddresses, setHostAddresses] = useState([]);
+  const [hostToken, setHostToken] = useState("");
 
   const firstName = (user?.full_name || "").split(" ")[0];
 
@@ -56,6 +59,22 @@ function HomePage() {
     setMode(next);
     if (next === "camera") navigate({ to: "/camera" });
   };
+
+  useEffect(() => {
+    if (androidApp || window.location.port !== "43117") return undefined;
+    let active = true;
+    fetch("/api/host")
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        if (active) {
+          setHostAddresses(Array.isArray(result?.addresses) ? result.addresses : []);
+          setHostToken(result?.token || "");
+          saveLocalHostToken(result?.token || "");
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [androidApp]);
 
   useEffect(() => {
     if (androidApp) return undefined;
@@ -125,7 +144,7 @@ function HomePage() {
         </div>
         <span className="flex items-center gap-2 rounded-full border border-border/80 px-3 py-1.5 text-[11px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          5 caméras max.
+          4 caméras mobiles max.
         </span>
       </div>
 
@@ -161,12 +180,52 @@ function HomePage() {
         </div>
       </section>
 
+      {hostAddresses.length > 0 && (
+        <section className="panel space-y-2 p-4">
+          <div>
+            <p className="label-xs">Connexion des téléphones · réseau local</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Connectez les appareils au même Wi-Fi, puis saisissez l’une de ces adresses dans l’application Android.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hostAddresses.map((address) => (
+              <button
+                key={address}
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(`http://${address}:43117`)}
+                className="rounded-lg border border-border px-3 py-2 font-mono text-xs hover:bg-accent"
+                title="Copier l’adresse"
+              >
+                http://{address}:43117
+              </button>
+            ))}
+          </div>
+          {hostToken && (
+            <div className="mt-2 rounded-lg border border-border/70 p-3">
+              <p className="label-xs">Clé privée de liaison Android</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{hostToken}</p>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(hostToken)}
+                className="mt-2 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium hover:bg-accent"
+              >
+                Copier la clé privée
+              </button>
+              <p className="mt-2 text-[10px] text-muted-foreground">
+                Gardez cette clé confidentielle. Elle autorise uniquement vos appareils à accéder au service local.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           icon={Radio}
           label="Sessions actives"
           value={String(stats.active)}
-          hint="sur 5 appareils max."
+          hint="4 sources mobiles max."
         />
         <Stat icon={Film} label="Productions" value={String(stats.productions)} hint="enregistrées" />
         <Stat
