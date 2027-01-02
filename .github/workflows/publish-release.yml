@@ -32,6 +32,19 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Audit dependencies
         run: npm audit --audit-level=high
+      - name: Require and load Authenticode certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (!$env:WINDOWS_CERTIFICATE_BASE64 -or !$env:WINDOWS_CERTIFICATE_PASSWORD) {
+            throw "Publication bloquée : certificat Authenticode et mot de passe requis."
+          }
+          $certificate = Join-Path $env:RUNNER_TEMP "multicam-authenticode.pfx"
+          [IO.File]::WriteAllBytes($certificate, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+          "CSC_LINK=$certificate" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CSC_KEY_PASSWORD=$env:WINDOWS_CERTIFICATE_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Check Electron main syntax
         run: node --check electron/main.cjs
       - name: Set up Python
@@ -67,6 +80,15 @@ jobs:
             ($_.Resources -join [Environment]::NewLine) -match $path
           }
           if ($detections) { throw "Microsoft Defender a détecté une menace dans l'installateur." }
+      - name: Require valid Authenticode signature
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installateur Windows absent." }
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($signature.Status -ne "Valid") {
+            throw "Publication bloquée : la signature Authenticode n'est pas valide ($($signature.Status))."
+          }
       - name: Upload Windows release assets
         uses: actions/upload-artifact@v5
         with:
