@@ -72,6 +72,9 @@ jobs:
       - name: Create native Android project
         run: npx cap add android
 
+      - name: Set Android version from package manifest
+        run: python .github/scripts/set-android-version.py
+
       - name: Generate official Android launcher icon
         run: python .github/scripts/generate-app-icons.py
 
