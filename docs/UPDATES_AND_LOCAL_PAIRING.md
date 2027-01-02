@@ -22,14 +22,16 @@ Les mises à jour Windows nécessitent une publication GitHub contenant l'instal
 
 Une mise à jour APK doit être signée avec le même certificat que l'APK déjà installé. Le build Android ordinaire de validation produit un APK debug ; il sert aux essais et ne garantit pas une mise à jour en place entre des runners CI différents.
 
-Avant de publier un APK de mise à jour, configurer dans GitHub → Settings → Secrets and variables → Actions les secrets suivants :
+Avant de publier une version stable, configurer dans GitHub → Settings → Secrets and variables → Actions les secrets suivants :
 
 - ANDROID_KEYSTORE_BASE64 : keystore de publication encodé en Base64.
 - ANDROID_KEYSTORE_PASSWORD : mot de passe du keystore.
 - ANDROID_KEY_ALIAS : alias de la clé.
 - ANDROID_KEY_PASSWORD : mot de passe de la clé.
+- WINDOWS_CERTIFICATE_BASE64 : certificat de signature Authenticode PFX encodé en Base64.
+- WINDOWS_CERTIFICATE_PASSWORD : mot de passe du certificat PFX.
 
-Conserver une copie sécurisée du keystore et ne jamais le committer dans le dépôt. Chaque version suivante doit utiliser ce même keystore. Le workflow de publication refuse de publier si ces secrets sont absents.
+Conserver une copie sécurisée du keystore et du certificat. Ne jamais les committer dans le dépôt ou les partager dans une conversation. Chaque APK suivant doit utiliser le même keystore ; chaque EXE publié doit avoir une signature Authenticode vérifiée. Le workflow de publication refuse de publier si les secrets Android ou Windows manquent.
 
 Pour publier une version, mettre à jour version dans package.json, synchroniser la version dans package-lock.json, pousser les changements, puis créer un tag correspondant, par exemple v1.0.1. Le workflow crée la publication Windows et l'APK Android signé.
 
