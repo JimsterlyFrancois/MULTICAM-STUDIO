@@ -1,9 +1,12 @@
-const { app, BrowserWindow, dialog, safeStorage } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, safeStorage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const os = require("node:os");
 const crypto = require("node:crypto");
+const { spawn } = require("node:child_process");
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 
 const APP_HOST = "127.0.0.1";
 const BIND_HOST = "0.0.0.0";
@@ -56,6 +59,122 @@ let store = { records: [] };
 let storeFile = "";
 let hostToken = "";
 let signalRecords = [];
+
+const RELEASE_API = "https://api.github.com/repos/JimsterlyFrancois/MULTICAM-STUDIO/releases/latest";
+const RELEASE_PAGE = "https://github.com/JimsterlyFrancois/MULTICAM-STUDIO/releases/latest";
+
+function normalizedVersion(value) {
+  const match = String(value || "").trim().replace(/^v/i, "").match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+][0-9A-Za-z.-]+)?$/);
+  return match ? match.slice(1, 4).map(Number) : null;
+}
+
+function isNewerVersion(candidate, current) {
+  const next = normalizedVersion(candidate);
+  const installed = normalizedVersion(current);
+  if (!next || !installed) return false;
+  for (let index = 0; index < 3; index += 1) {
+    if (next[index] !== installed[index]) return next[index] > installed[index];
+  }
+  return false;
+}
+
+async function latestRelease() {
+  const response = await fetch(RELEASE_API, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "MULTICAM-STUDIO-Updater",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw new Error(response.status === 404
+      ? "Aucune version publiée pour le moment."
+      : "Le service de mise à jour est temporairement indisponible.");
+  }
+  const release = await response.json();
+  const version = String(release.tag_name || "").replace(/^v/i, "");
+  if (!normalizedVersion(version) || release.draft || release.prerelease) {
+    throw new Error("Les informations de la dernière version sont invalides.");
+  }
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const installer = assets.find((asset) => /^MULTICAM-STUDIO-Setup-.*-x64\\.exe$/i.test(asset.name));
+  const checksums = assets.find((asset) => asset.name === "SHA256SUMS.txt");
+  if (!installer || !checksums || !installer.browser_download_url || !checksums.browser_download_url) {
+    throw new Error("La version publiée ne contient pas tous les fichiers de mise à jour requis.");
+  }
+  const expectedHost = "github.com";
+  for (const asset of [installer, checksums]) {
+    const url = new URL(asset.browser_download_url);
+    if (url.protocol !== "https:" || ![expectedHost, "release-assets.githubusercontent.com"].includes(url.hostname)) {
+      throw new Error("URL de mise à jour refusée.");
+    }
+  }
+  return { release, version, installer, checksums };
+}
+
+async function checkDesktopUpdate() {
+  if (!app.isPackaged) return { available: false, development: true, currentVersion: app.getVersion() };
+  const latest = await latestRelease();
+  return {
+    available: isNewerVersion(latest.version, app.getVersion()),
+    currentVersion: app.getVersion(),
+    latestVersion: latest.version,
+    releaseUrl: latest.release.html_url || RELEASE_PAGE,
+  };
+}
+
+async function installDesktopUpdate() {
+  if (!app.isPackaged || process.platform !== "win32") {
+    throw new Error("La mise à jour automatique est disponible dans la version Windows installée.");
+  }
+  const latest = await latestRelease();
+  if (!isNewerVersion(latest.version, app.getVersion())) {
+    return { available: false, currentVersion: app.getVersion() };
+  }
+
+  const sumsResponse = await fetch(latest.checksums.browser_download_url, {
+    headers: { "User-Agent": "MULTICAM-STUDIO-Updater" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!sumsResponse.ok) throw new Error("Impossible de récupérer la somme de contrôle de la mise à jour.");
+  const sums = await sumsResponse.text();
+  const sumLine = sums.split(/\\r?\\n/).find((line) => line.trim().endsWith(latest.installer.name));
+  const expectedHash = sumLine?.trim().split(/\\s+/)[0]?.toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(expectedHash || "")) {
+    throw new Error("La somme de contrôle de l’installateur est absente ou invalide.");
+  }
+
+  const installerResponse = await fetch(latest.installer.browser_download_url, {
+    headers: { "User-Agent": "MULTICAM-STUDIO-Updater" },
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!installerResponse.ok || !installerResponse.body) {
+    throw new Error("Le téléchargement de la mise à jour a échoué.");
+  }
+  const declaredSize = Number(installerResponse.headers.get("content-length") || 0);
+  if (declaredSize > 500 * 1024 * 1024) throw new Error("L’installateur dépasse la taille autorisée.");
+
+  const installerPath = path.join(app.getPath("temp"), `MULTICAM-STUDIO-Setup-${latest.version}-x64.exe`);
+  await pipeline(Readable.fromWeb(installerResponse.body), fs.createWriteStream(installerPath, { mode: 0o700 }));
+  const actualHash = crypto.createHash("sha256").update(fs.readFileSync(installerPath)).digest("hex");
+  if (actualHash !== expectedHash) {
+    try { fs.unlinkSync(installerPath); } catch {}
+    throw new Error("La vérification de sécurité de la mise à jour a échoué. Aucun installateur n’a été lancé.");
+  }
+
+  const installer = spawn(installerPath, ["/S"], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  installer.unref();
+  setTimeout(() => app.quit(), 700);
+  return { started: true, version: latest.version };
+}
+
+ipcMain.handle("multicam:update:check", async () => checkDesktopUpdate());
+ipcMain.handle("multicam:update:install", async () => installDesktopUpdate());
 
 function ensureEncryption() {
   if (!safeStorage.isEncryptionAvailable()) {
@@ -691,6 +810,7 @@ async function startLocalApp() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(app.getAppPath(), "preload.cjs"),
     },
   });
   const trustedOrigin = new URL(appUrl).origin;
