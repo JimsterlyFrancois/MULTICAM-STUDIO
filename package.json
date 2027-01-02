@@ -136,7 +136,8 @@
     "files": [
       "main.cjs",
       "icon.ico",
-      "dist/client/**/*"
+      "dist/client/**/*",
+      "preload.cjs"
     ],
     "win": {
       "target": [
