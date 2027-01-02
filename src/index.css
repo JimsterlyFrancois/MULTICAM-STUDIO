@@ -1,0 +1,189 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light console */
+    --background: 40 22% 97%;
+    --foreground: 220 24% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 24% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 24% 8%;
+    --primary: 220 24% 9%;
+    --primary-foreground: 40 22% 98%;
+    --secondary: 220 14% 93%;
+    --secondary-foreground: 220 24% 9%;
+    --muted: 220 14% 94%;
+    --muted-foreground: 220 10% 42%;
+    --accent: 220 14% 91%;
+    --accent-foreground: 220 24% 9%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 14% 88%;
+    --input: 220 14% 86%;
+    --ring: 43 96% 48%;
+    --radius: 0.85rem;
+
+    --onair: 0 78% 52%;
+    --live: 154 58% 38%;
+    --standby: 38 92% 46%;
+    --info: 199 82% 44%;
+
+    --font-heading: "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --chart-1: 0 78% 52%;
+    --chart-2: 154 58% 38%;
+    --chart-3: 38 92% 46%;
+    --chart-4: 199 82% 44%;
+    --chart-5: 260 60% 55%;
+  }
+
+  .dark {
+    /* Studio console */
+    --background: 220 18% 4%;
+    --foreground: 210 20% 96%;
+    --card: 220 16% 7%;
+    --card-foreground: 210 20% 96%;
+    --popover: 220 16% 8%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 40 22% 96%;
+    --primary-foreground: 220 24% 6%;
+    --secondary: 220 12% 12%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 220 12% 12%;
+    --muted-foreground: 216 10% 60%;
+    --accent: 220 12% 15%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 74% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 16%;
+    --input: 220 13% 18%;
+    --ring: 43 96% 56%;
+
+    --onair: 0 84% 58%;
+    --live: 152 64% 46%;
+    --standby: 43 96% 56%;
+    --info: 199 89% 58%;
+
+    --chart-1: 0 84% 58%;
+    --chart-2: 152 64% 46%;
+    --chart-3: 43 96% 56%;
+    --chart-4: 199 89% 58%;
+    --chart-5: 260 70% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04";
+  }
+
+  ::selection {
+    background: hsl(var(--standby) / 0.28);
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+  }
+}
+
+@layer utilities {
+  .label-xs {
+    @apply font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-border/80 bg-card;
+  }
+
+  .console-mesh {
+    background-image:
+      radial-gradient(60% 80% at 12% 0%, hsl(var(--standby) / 0.09), transparent 62%),
+      radial-gradient(50% 70% at 92% 10%, hsl(var(--info) / 0.1), transparent 60%),
+      linear-gradient(180deg, hsl(var(--card)), hsl(var(--background)));
+  }
+
+  .hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      hsl(var(--foreground) / 0.06) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@keyframes tally-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--onair) / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px hsl(var(--onair) / 0);
+  }
+}
+
+.tally-live {
+  animation: tally-pulse 2s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+/* Store app only: the installed shell, not a page in a browser. */
+.native-app {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.native-app body {
+  overscroll-behavior: none;
+}
+
+.native-app input,
+.native-app textarea,
+.native-app [contenteditable="true"],
+.native-app .selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.native-app *::-webkit-scrollbar {
+  display: none;
+}
+
+.native-app * {
+  scrollbar-width: none;
+}

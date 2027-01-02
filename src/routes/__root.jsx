@@ -1,0 +1,71 @@
+import { useEffect } from "react";
+import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { ThemeProvider } from "next-themes";
+import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
+import { NotFound } from "@/components/NotFound";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/lib/AuthContext";
+import { isNativeApp } from "@/lib/nativeApp";
+import appCss from "@/index.css?url";
+
+export const Route = createRootRoute({
+  // Per-page <title>/meta come from each route's head(); this is the shared base.
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "MULTICAM STUDIO — Régie multicaméra mobile" },
+      {
+        name: "description",
+        content:
+          "Transformez jusqu'à quatre téléphones en studio vidéo multicaméra : régie en direct, changement de plan, enregistrement et bibliothèque.",
+      },
+      { name: "theme-color", content: "#08090C" },
+    ],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/webp", href: "/brand/multicam-studio-logo.webp" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap",
+      },
+    ],
+  }),
+  errorComponent: DefaultCatchBoundary,
+  notFoundComponent: () => <NotFound />,
+  shellComponent: RootDocument,
+  component: RootComponent,
+});
+
+function RootComponent() {
+  useEffect(() => {
+    if (isNativeApp()) document.documentElement.classList.add("native-app");
+  }, []);
+
+  return (
+    <AuthProvider>
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <Outlet />
+        <Toaster />
+      </ThemeProvider>
+    </AuthProvider>
+  );
+}
+
+// The document. There is no index.html: the server renders <html> from here.
+function RootDocument({ children }) {
+  return (
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        <HeadContent />
+      </head>
+      {/* data-react-root: the builder's preview bridge looks for #root and falls back to this. */}
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}

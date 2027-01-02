@@ -1,39 +1,48 @@
-# Base44 App — TanStack Start
+# MULTICAM STUDIO
 
-A full-stack Base44 app: [TanStack Start](https://tanstack.com/start) (React 19, plain JavaScript) with file-based routes, server functions and server routes, server-rendered and hosted by Base44.
+Application de régie multicaméra conçue selon un modèle **offline-first** : un PC Windows dirige la production et jusqu'à quatre téléphones Android peuvent fournir des caméras sur le même réseau local.
 
-## What is in the starter
+## Fonctionnement local actuellement intégré
 
-| Route | File |
-| --- | --- |
-| `/` | `src/routes/index.jsx` — a placeholder home page, replaced by the app's own |
+- Le démarrage de la version Windows ne nécessite pas de compte utilisateur ni d’accès Internet.
+- Le PC embarque une interface Electron et un service local pour les sessions, les participants, les commandes de régie et la signalisation WebRTC.
+- Les sessions et métadonnées locales sont conservées dans le dossier privé de l’application et chiffrées avec le stockage sécurisé du système via Electron SafeStorage. Le démarrage échoue si ce chiffrement n'est pas disponible.
+- La clé de jumelage LAN est propre à chaque installation et conservée chiffrée. Elle est affichée sur le PC et doit être gardée confidentielle.
+- Le téléphone Android doit être sur le même réseau Wi-Fi que le PC. Le jumelage actuel se fait avec l’adresse IPv4 privée du PC, la clé privée et le code de session. Le transport local utilise actuellement HTTP : utiliser uniquement un Wi-Fi privé chiffré et de confiance, jamais un réseau public ou partagé avec des inconnus. Dans le pare-feu Windows, autoriser uniquement les réseaux privés, jamais les réseaux publics.
+- Les flux caméra et microphone ne doivent commencer qu’après autorisation explicite dans Android.
+- Les vidéos enregistrées sont conservées dans la bibliothèque locale IndexedDB du profil de l’application. Cette bibliothèque n’utilise pas actuellement le chiffrement SafeStorage du service local ; protéger l’accès au compte Windows et activer le chiffrement du disque reste donc important.
+- Le mode local ne permet pas de créer un compte MULTICAM STUDIO. Les comptes et les services Cloudflare sont réservés au mode en ligne lorsqu’ils sont activés.
 
-## Run locally
+## Limites fonctionnelles à ne pas confondre avec les fonctions terminées
+
+- Le jumelage par QR code n’est pas encore implémenté : l’adresse IP et la clé sont saisies manuellement.
+- Le serveur LAN et la signalisation WebRTC sont intégrés dans le code, mais la connexion vidéo/audio entre PC et téléphones doit encore être validée physiquement sur Windows et Android, avec plusieurs appareils et différents routeurs/points d’accès.
+- Aucun serveur STUN/TURN n’est configuré. Le fonctionnement visé est sur le même réseau local ; le passage entre réseaux différents n’est pas garanti.
+- Le panneau RTMP permet actuellement d’enregistrer l’adresse du serveur et la clé de diffusion, mais il ne publie pas encore un flux. L’envoi réel vers YouTube, Facebook Live ou un autre service nécessite encore l’intégration d’un encodeur et des tests de diffusion.
+- Les vidéos locales ne sont pas synchronisées automatiquement avec le cloud ; le transfert cloud reste une fonction distincte.
+- Le mode modérateur sur téléphone supplémentaire et la gestion complète d’un direct à distance doivent encore être validés.
+
+## Distribution et sécurité
+
+- Le workflow Android utilise le fichier package-lock.json, installe les dépendances verrouillées et exécute l’audit npm avant le build.
+- Le workflow Windows est volontairement bloqué tant que les contrôles de sécurité, l’analyse Microsoft Defender et une signature Authenticode valide ne sont pas satisfaits.
+- Le certificat de signature Windows doit être fourni par l’intermédiaire des secrets GitHub Actions WINDOWS_CERTIFICATE_BASE64 et WINDOWS_CERTIFICATE_PASSWORD. Ne jamais envoyer le fichier PFX ou son mot de passe dans une conversation ou un commit.
+- Aucun ancien installateur Windows non signé ne doit être installé ou redistribué.
+- Les modifications actuelles sont sur la branche migration/cloudflare-native. Elles ne sont pas encore fusionnées dans main.
+
+## Développer et générer
+
+Version Node.js prise en charge : 22.x.
 
 ```bash
 npm ci
-base44 login   # one-time per machine
-base44 link    # one-time per clone
-base44 dev     # local backend + app together
+npm run build
 ```
 
-## Build and publish
+Build Android (APK de débogage) : workflow GitHub Actions MULTICAM STUDIO - Android APK.
 
-```bash
-npm run build         # -> dist/client (assets) + dist/server (the Worker)
-base44 deploy         # or publish from the Base44 builder
-```
+Build Windows : workflow GitHub Actions MULTICAM STUDIO - Windows EXE, uniquement après configuration de l’approbation de publication et du certificat Authenticode.
 
-There is no `index.html`: the HTML document is rendered on the server from `src/routes/__root.jsx`. The build runs through the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so dev and build both execute server code in `workerd`.
+## Cahier des charges
 
-## How the pieces fit
-
-- **Pages** are files in `src/routes/`. A route's `loader` runs on the server for a document request and in the browser for a client navigation; `Route.useLoaderData()` gives the component the resolved data.
-- **Server functions** (in `src/lib/server-fns.js`, created with the first one) are RPCs created with `createServerFn`. `src/start.js` runs every one of them through `authMiddleware`, which sends the visitor's token along, so `context.getBase44()` returns a client acting as that visitor and entity access rules apply. `context.getBase44().asServiceRole` bypasses them, so use it only after authenticating the caller (`.middleware([requireUser])`) and checking they may access the records involved: server functions and server routes are public endpoints anyone can call with any input. See **Server Security** in `AGENTS.md`. Call it only in handlers that need Base44: it reads the platform headers, and a handler that never calls it works without them.
-- **Secrets** are read in server code with `import { secrets } from "base44:runtime"` → `secrets.get("NAME")`, inside a handler. Never `process.env`.
-- **Server routes** (`src/routes/api/*.js`) are raw HTTP endpoints for URLs something other than the app's own code requests (webhooks, downloads, feeds); the app's pages call server functions. Routes for callers without a Base44 login go under `src/routes/api/public-routes/`, the only prefix a Private app leaves open; one whose caller can prove itself (webhook, signed link) checks it with `verifyCaller` from `src/lib/auth-middleware.js`. `src/start.js` runs every request through `base44RequestMiddleware`, so their `server.handlers` receive the same `context.getBase44()` (`({ request, params, context }) => …`).
-- **Server-only code** lives in `*.server.js` files (TanStack refuses to bundle them for the browser).
-- **Auth** is resolved client-side after hydration (`useAuth()`); the server is anonymous on a document request, so give per-user pages `ssr: false`.
-- **Sign-in and gated pages** are not wired in the starter: `src/components/auth/` holds the pages (login, register, password reset, MCP consent) and a login gate for `src/routes/_authed/`, to add when the app needs them. See **Adding Authentication** in `AGENTS.md`.
-- **AI**: TanStack AI is installed and runs on the Base44 AI gateway, with no API key and usage billed to the app's AI credits. `gatewayModel(context.getBase44())` in `src/lib/ai.server.js` builds the adapter; `AGENTS.md` has a streaming chat example (a server function plus `useChat`).
-- **Caching**: the platform caches only what a route opts into via `headers()` (`Cache-Control: public, s-maxage=…`). Everything else is served fresh.
+Conserver la palette, les polices, les composants et l’identité visuelle existante. La caméra intégrée du PC reste facultative et désactivée par défaut. Une perte d’Internet ne doit pas arrêter une production locale. La diffusion distante vers une plateforme doit être séparée de l’enregistrement local.
