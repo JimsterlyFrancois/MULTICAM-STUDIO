@@ -1,6 +1,20 @@
 name: MULTICAM STUDIO - Windows EXE (security-gated)
 
 on:
+  push:
+    branches:
+      - migration/cloudflare-native
+    paths:
+      - "src/**"
+      - "electron/**"
+      - "public/**"
+      - "scripts/**"
+      - "assets/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/windows-build.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
     inputs:
       approve_release:
@@ -14,7 +28,7 @@ permissions:
 
 jobs:
   windows-build:
-    if: ${{ inputs.approve_release == true }}
+    if: ${{ github.event_name == 'push' || inputs.approve_release == true }}
     name: Build and scan unsigned Windows installer
     runs-on: windows-latest
     timeout-minutes: 45
