@@ -1,0 +1,177 @@
+name: MULTICAM STUDIO - Publish signed release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build and scan Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify tag and package versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne "$env:GITHUB_REF_NAME") {
+            throw "Le tag doit correspondre à package.json (v$version)."
+          }
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Check Electron main syntax
+        run: node --check electron/main.cjs
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install icon generator
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Build offline application
+        run: npm run desktop:build:offline
+      - name: Generate application icon
+        run: python .github/scripts/generate-app-icons.py
+      - name: Prepare Windows package
+        run: npm run desktop:prepare:win
+      - name: Package NSIS installer
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Scan installer with Microsoft Defender
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installateur Windows absent." }
+          $mpCmd = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+          if (!(Test-Path $mpCmd)) { throw "Microsoft Defender MpCmdRun.exe introuvable." }
+          & $mpCmd -SignatureUpdate
+          if ($LASTEXITCODE -ne 0) {
+            $updated = (Get-MpComputerStatus -ErrorAction Stop).AntivirusSignatureLastUpdated
+            if (!$updated -or ((Get-Date) - $updated).TotalHours -gt 48) { throw "Signatures Defender trop anciennes." }
+          }
+          & $mpCmd -Scan -ScanType 3 -File "$PWD\release"
+          if ($LASTEXITCODE -ne 0) { throw "Le scan Microsoft Defender a échoué." }
+          $path = [Regex]::Escape($installer.FullName)
+          $detections = Get-MpThreatDetection -ErrorAction Stop | Where-Object {
+            ($_.Resources -join [Environment]::NewLine) -match $path
+          }
+          if ($detections) { throw "Microsoft Defender a détecté une menace dans l'installateur." }
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@v5
+        with:
+          name: windows-release
+          path: |
+            release/*.exe
+            release/latest.yml
+            release/*.blockmap
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    name: Build signed Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install icon generator
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Check Android release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Set Android version
+        run: python .github/scripts/set-android-version.py
+      - name: Configure stable Android release signing
+        run: python .github/scripts/configure-android-release-signing.py
+      - name: Generate application icons
+        run: python .github/scripts/generate-app-icons.py
+      - name: Configure Android permissions
+        run: python .github/scripts/ensure-android-permissions.py
+      - name: Sync native Android project
+        run: npx cap sync android
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/android-signing"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/release.keystore"
+      - name: Build release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/android-signing/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../release
+          cp app/build/outputs/apk/release/app-release.apk "../release/MULTICAM-STUDIO-Android-${{ github.ref_name }}.apk"
+      - name: Verify release APK
+        run: test -s "release/MULTICAM-STUDIO-Android-${{ github.ref_name }}.apk"
+      - name: Upload Android release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish GitHub release
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+      - name: Create SHA-256 manifest
+        run: |
+          cd release
+          find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: MULTICAM STUDIO ${{ github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: release/**/*
