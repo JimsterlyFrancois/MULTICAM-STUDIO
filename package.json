@@ -1,7 +1,7 @@
 {
   "name": "multicam-studio",
   "productName": "MULTICAM STUDIO",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -158,12 +158,21 @@
       "createStartMenuShortcut": true,
       "installerIcon": "assets/icons/multicam-studio.ico",
       "uninstallerIcon": "assets/icons/multicam-studio.ico",
-      "installerHeaderIcon": "assets/icons/multicam-studio.ico"
+      "installerHeaderIcon": "assets/icons/multicam-studio.ico",
+      "runAfterFinish": true
     },
     "electronVersion": "45.8.3",
     "electronLanguages": [
       "en-US",
       "fr"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "JimsterlyFrancois",
+        "repo": "MULTICAM-STUDIO",
+        "releaseType": "release"
+      }
     ]
   },
   "engines": {
