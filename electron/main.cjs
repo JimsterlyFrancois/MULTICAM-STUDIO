@@ -4,7 +4,7 @@ const path = require("node:path");
 const http = require("node:http");
 const os = require("node:os");
 const crypto = require("node:crypto");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
@@ -161,6 +161,17 @@ async function installDesktopUpdate() {
   if (actualHash !== expectedHash) {
     try { fs.unlinkSync(installerPath); } catch {}
     throw new Error("La vérification de sécurité de la mise à jour a échoué. Aucun installateur n’a été lancé.");
+  }
+
+  const safePath = installerPath.replace(/'/g, "''");
+  const signature = spawnSync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-Command", `(Get-AuthenticodeSignature -LiteralPath '${safePath}').Status.ToString()`],
+    { encoding: "utf8", windowsHide: true, timeout: 15000 },
+  );
+  if (signature.error || signature.status !== 0 || signature.stdout.trim() !== "Valid") {
+    try { fs.unlinkSync(installerPath); } catch {}
+    throw new Error("Windows n'a pas confirmé une signature Authenticode valide. La mise à jour a été bloquée.");
   }
 
   const installer = spawn(installerPath, ["/S"], {
