@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isAndroidApp } from "@/lib/nativeApp";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import UpdateButton from "@/components/UpdateButton";
 
 const NAV = [
   { to: "/", label: "Accueil", icon: Clapperboard, exact: true },
@@ -188,9 +189,12 @@ export default function AppShell({ children }) {
               </p>
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between">
+          <div className="mt-3 flex items-center justify-between gap-2">
             <span className="label-xs">Thème</span>
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <UpdateButton compact />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </aside>
@@ -207,6 +211,7 @@ export default function AppShell({ children }) {
             <span className="rounded-md border border-border/70 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
               Studio
             </span>
+            <UpdateButton compact />
             <ThemeToggle />
           </div>
         </header>
